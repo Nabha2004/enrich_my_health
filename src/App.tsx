@@ -1,0 +1,1663 @@
+import React, { useState } from 'react';
+import {
+  Calendar,
+  Clock,
+  ShieldCheck,
+  ArrowRight,
+  ChevronDown,
+  Check,
+  SlidersHorizontal,
+  Video,
+  Phone,
+  MessageSquare,
+  Sparkles,
+  Mail,
+  MapPin,
+  X,
+  Menu,
+} from 'lucide-react';
+import {
+  IMAGES,
+  PracticeContent,
+  SpecializationItem,
+  loadPracticeContent,
+  savePracticeContent,
+  resetPracticeContent,
+} from './data/defaultContent';
+import {
+  BookingModal,
+  BookedAppointment,
+  ConsultationMedium,
+  TIME_SLOTS,
+  loadBookedAppointments,
+} from './components/BookingModal';
+import { ContentCustomizerDrawer } from './components/ContentCustomizerDrawer';
+import { ChatConsultationDrawer } from './components/ChatConsultationDrawer';
+
+export default function App() {
+  const [content, setContent] = useState<PracticeContent>(() => loadPracticeContent());
+  const [bookedSessions, setBookedSessions] = useState<BookedAppointment[]>(() =>
+    loadBookedAppointments()
+  );
+
+  // Mobile Menu State
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Hero Interactive Quick-Selector State
+  const [heroMedium, setHeroMedium] = useState<ConsultationMedium>('Video Call');
+  const [heroSlot, setHeroSlot] = useState<string>(TIME_SLOTS[0].time);
+
+  // Booking Modal State
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const [bookingPackageId, setBookingPackageId] = useState<string | undefined>(undefined);
+  const [bookingMedium, setBookingMedium] = useState<ConsultationMedium | undefined>(undefined);
+  const [bookingTimeSlot, setBookingTimeSlot] = useState<string | undefined>(undefined);
+  const [bookingConcernText, setBookingConcernText] = useState<string | undefined>(undefined);
+
+  // Live Chat Consultation Drawer State
+  const [isChatOpen, setIsChatOpen] = useState(false);
+
+  // Content Customizer Drawer State
+  const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
+
+  // Interactive Wellness Matcher State
+  const [activeMatcherId, setActiveMatcherId] = useState<string>(
+    content.wellnessMatcher[0]?.id || 'overwhelmed'
+  );
+
+  // Interactive Specialization Filter & Detail Modal State
+  const [specFilter, setSpecFilter] = useState<
+    'all' | 'clinical' | 'emotional' | 'relationships' | 'holistic'
+  >('all');
+  const [selectedSpecDetail, setSelectedSpecDetail] = useState<SpecializationItem | null>(null);
+
+  // FAQ Accordion State
+  const [openFaqId, setOpenFaqId] = useState<string>(content.faqs[0]?.id || 'faq-1');
+
+  // Confidential Inquiry Form State
+  const [inquiryName, setInquiryName] = useState('');
+  const [inquiryEmail, setInquiryEmail] = useState('');
+  const [inquiryPhone, setInquiryPhone] = useState('');
+  const [inquiryTopic, setInquiryTopic] = useState('Individual Counselling & CBT');
+  const [inquiryMessage, setInquiryMessage] = useState('');
+  const [inquiryError, setInquiryError] = useState('');
+  const [inquirySubmitted, setInquirySubmitted] = useState(false);
+
+  // Image error fallback states
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+
+  const openBookingWith = (
+    packageId?: string,
+    concernText?: string,
+    medium?: ConsultationMedium,
+    timeSlot?: string
+  ) => {
+    setBookingPackageId(packageId);
+    setBookingConcernText(concernText);
+    setBookingMedium(medium);
+    setBookingTimeSlot(timeSlot);
+    setIsBookingOpen(true);
+  };
+
+  const handleSaveCustomContent = (updated: PracticeContent) => {
+    setContent(updated);
+    savePracticeContent(updated);
+  };
+
+  const handleResetCustomContent = () => {
+    const fresh = resetPracticeContent();
+    setContent(fresh);
+  };
+
+  const handleInquirySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inquiryName.trim() || inquiryName.trim().length < 2) {
+      setInquiryError('Please enter your name.');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(inquiryEmail.trim())) {
+      setInquiryError('Please enter a valid email address.');
+      return;
+    }
+    if (!inquiryMessage.trim() || inquiryMessage.trim().length < 10) {
+      setInquiryError('Please share a brief message or question (at least 10 characters).');
+      return;
+    }
+    setInquiryError('');
+    setInquirySubmitted(true);
+  };
+
+  const activeMatcher =
+    content.wellnessMatcher.find((m) => m.id === activeMatcherId) || content.wellnessMatcher[0];
+
+  const filteredSpecializations =
+    specFilter === 'all'
+      ? content.specializations
+      : content.specializations.filter((s) => s.category === specFilter);
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1E2621] flex flex-col">
+      {/* 1. Strict 3-Zone Top Bar Contract with Enrich My Health Logo */}
+      <header className="sticky top-0 z-40 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E4DFD7]">
+        <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 py-3">
+          {/* Zone 1: Enrich My Health Brand Logo (Full Tree, Title & Tagline Visible) */}
+          <a
+            href="#top"
+            className="flex items-center shrink-0 group focus:outline-none"
+            aria-label={content.brandName}
+          >
+            {!imgErrors.logo ? (
+              <img
+                src={IMAGES.brandLogo}
+                alt={`${content.brandName} — ${content.brandTagline}`}
+                referrerPolicy="no-referrer"
+                onError={() => setImgErrors((prev) => ({ ...prev, logo: true }))}
+                className="h-11 sm:h-14 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
+              />
+            ) : (
+              <span className="text-xl sm:text-2xl font-editorial font-semibold tracking-tight text-[#1E2621] whitespace-nowrap">
+                {content.brandName}
+              </span>
+            )}
+          </a>
+
+          {/* Zone 2: 5 single-line text navigation links */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#526056]"
+          >
+            <a
+              href="#about"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              About Chitra
+            </a>
+            <a
+              href="#specializations"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              Specializations
+            </a>
+            <a
+              href="#wellness-check"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              Wellness Check
+            </a>
+            <a
+              href="#packages"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              Session Plans
+            </a>
+            <a
+              href="#stories"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              Client Stories
+            </a>
+          </nav>
+
+          {/* Zone 3: Primary Action + Mobile Menu Trigger */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openBookingWith('individual-session', undefined, heroMedium)}
+              className="px-4 sm:px-5 py-2.5 text-xs font-medium text-white bg-[#2F5D46] rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 shadow-xs transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Book Consultation
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden p-2 text-[#1E2621] hover:bg-[#F3EFEA] rounded-lg border border-[#E4DFD7] transition-colors cursor-pointer"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Responsive Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-[#FAF8F5] border-t border-[#E4DFD7] px-6 py-4 space-y-3">
+            <div className="flex flex-col space-y-2.5 text-sm font-medium text-[#1E2621]">
+              <a
+                href="#about"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1.5 hover:text-[#2F5D46]"
+              >
+                About Ms. Chitra Kadu
+              </a>
+              <a
+                href="#specializations"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1.5 hover:text-[#2F5D46]"
+              >
+                Counselling Specializations
+              </a>
+              <a
+                href="#wellness-check"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1.5 hover:text-[#2F5D46]"
+              >
+                Interactive Wellness Check
+              </a>
+              <a
+                href="#packages"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1.5 hover:text-[#2F5D46]"
+              >
+                Session Plans & Fees
+              </a>
+              <a
+                href="#stories"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1.5 hover:text-[#2F5D46]"
+              >
+                Client Stories
+              </a>
+            </div>
+            <div className="pt-2 border-t border-[#E4DFD7] flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setIsChatOpen(true);
+                }}
+                className="flex-1 py-2.5 px-4 bg-[#F3EFEA] text-[#2F5D46] text-xs font-medium rounded-lg border border-[#E4DFD7] text-center cursor-pointer"
+              >
+                Open Live Chat
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openBookingWith('individual-session');
+                }}
+                className="flex-1 py-2.5 px-4 bg-[#2F5D46] text-white text-xs font-medium rounded-lg text-center cursor-pointer"
+              >
+                Schedule Session
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main id="top" className="flex-1">
+        {/* 2. Hero Section (Interactive Video · Audio · Chat Consultation Hub) */}
+        <section className="pt-8 pb-14 md:pt-14 md:pb-20 border-b border-[#E4DFD7]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              {/* Left Column: Editorial Value Proposition */}
+              <div className="lg:col-span-7 flex flex-col justify-between py-1">
+                <div className="space-y-5 sm:space-y-6">
+                  {/* Quiet unboxed metadata kicker */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#526056]">
+                    <span className="font-medium text-[#2F5D46]">{content.heroKicker}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{content.languagesSpoken}</span>
+                  </div>
+
+                  <h1
+                    className="font-editorial font-semibold text-[#1E2621] tracking-tight leading-[1.08]"
+                    style={{
+                      fontSize: 'clamp(2.25rem, 4.2vw, 3.75rem)',
+                      textWrap: 'balance',
+                    }}
+                  >
+                    {content.heroHeadline}
+                  </h1>
+
+                  <p className="text-sm sm:text-base md:text-lg text-[#526056] leading-relaxed max-w-2xl">
+                    {content.heroSubheadline}
+                  </p>
+
+                  {/* Unboxed Counselor Credentials Line */}
+                  <div className="pt-1">
+                    <p className="text-sm font-semibold text-[#1E2621]">
+                      Lead Psychologist: {content.counselorName}
+                    </p>
+                    <p className="text-xs text-[#526056] mt-0.5">
+                      {content.credentialsSummary}
+                    </p>
+                  </div>
+
+                  {/* Primary CTA + Live Chat Trigger */}
+                  <div className="pt-2 flex flex-wrap items-center gap-3 sm:gap-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openBookingWith('individual-session', undefined, heroMedium, heroSlot)
+                      }
+                      className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-[#2F5D46] text-white text-xs sm:text-sm font-medium rounded-xl hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 shadow-sm transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Calendar className="w-4 h-4" />
+                      <span>Schedule 1-on-1 Session</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsChatOpen(true)}
+                      className="inline-flex items-center gap-2 px-5 py-3.5 bg-white text-[#1E2621] border border-[#E4DFD7] hover:border-[#2F5D46] text-xs sm:text-sm font-medium rounded-xl hover:bg-[#F3EFEA]/60 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <MessageSquare className="w-4 h-4 text-[#2F5D46]" />
+                      <span>Start Live Chat Consultation</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Editorial Sanctuary Quote Box */}
+                <div className="mt-8 p-5 rounded-xl bg-[#F3EFEA]/80 border border-[#E4DFD7] transition-all duration-200 hover:border-[#2F5D46]/40">
+                  <p className="text-base font-editorial italic text-[#1E2621] leading-relaxed">
+                    “{content.heroQuote}”
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
+                    <span>— {content.counselorName}</span>
+                    <span>{content.locationAndMode}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Interactive Quick Consultation Planner (Replaces removed wellness studio card) */}
+              <div className="lg:col-span-5 flex flex-col">
+                <div className="flex-1 rounded-2xl bg-white border border-[#E4DFD7] p-5 sm:p-7 flex flex-col justify-between space-y-6 shadow-xs">
+                  {/* Counselor Header Strip */}
+                  <div className="flex items-center gap-4 pb-5 border-b border-[#E4DFD7]">
+                    <img
+                      src={IMAGES.chitraPortrait}
+                      alt={content.counselorName}
+                      referrerPolicy="no-referrer"
+                      className="w-16 h-16 rounded-2xl object-cover object-top border border-[#2F5D46]/30 shrink-0"
+                    />
+                    <div>
+                      <p className="text-xs text-[#2F5D46] font-medium">
+                        Direct 1-on-1 Online Consultation
+                      </p>
+                      <h2 className="text-xl font-editorial font-semibold text-[#1E2621]">
+                        {content.counselorName}
+                      </h2>
+                      <p className="text-xs text-[#526056] mt-0.5">
+                        M.Phil. Psychology · M.Sc. Counselling
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Step A: Choose Interactive Medium (Video / Audio / Chat) */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#1E2621]">
+                        1. Select Your Preferred Session Format
+                      </span>
+                      <span className="text-[#526056]">Flexible Switching</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {(
+                        [
+                          { id: 'Video Call' as const, label: 'Video', icon: Video },
+                          { id: 'Audio Call' as const, label: 'Audio', icon: Phone },
+                          { id: 'Live Chat' as const, label: 'Chat', icon: MessageSquare },
+                        ]
+                      ).map((mode) => {
+                        const Icon = mode.icon;
+                        const active = heroMedium === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => setHeroMedium(mode.id)}
+                            className={`p-3 rounded-xl border text-center transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
+                              active
+                                ? 'bg-[#2F5D46] text-white border-[#2F5D46] shadow-xs -translate-y-0.5'
+                                : 'bg-[#FAF8F5] text-[#1E2621] border-[#E4DFD7] hover:border-[#2F5D46]/60 hover:-translate-y-0.5'
+                            }`}
+                          >
+                            <Icon
+                              className={`w-4 h-4 ${
+                                active ? 'text-white' : 'text-[#2F5D46]'
+                              }`}
+                            />
+                            <span className="text-xs font-medium">{mode.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Step B: Quick Pick Next Available Slot */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#1E2621]">
+                        2. Pick an Upcoming Slot (Tomorrow)
+                      </span>
+                      <span className="font-tabular text-[#2F5D46]">IST Timezone</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {TIME_SLOTS.slice(0, 4).map((slot) => {
+                        const active = heroSlot === slot.time;
+                        return (
+                          <button
+                            key={slot.time}
+                            type="button"
+                            onClick={() => setHeroSlot(slot.time)}
+                            className={`py-2.5 px-3 rounded-xl border text-left transition-all duration-150 cursor-pointer flex items-center justify-between ${
+                              active
+                                ? 'bg-[#2F5D46]/10 border-[#2F5D46] text-[#1E2621] font-semibold -translate-y-0.5'
+                                : 'bg-[#FAF8F5] border-[#E4DFD7] text-[#526056] hover:text-[#1E2621] hover:border-[#2F5D46]/50 hover:-translate-y-0.5'
+                            }`}
+                          >
+                            <span className="text-xs font-tabular">{slot.time}</span>
+                            <span className="text-[11px] text-[#526056]">{slot.period}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Step C: Instant Action Buttons */}
+                  <div className="pt-2 space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openBookingWith('individual-session', undefined, heroMedium, heroSlot)
+                      }
+                      className="w-full py-3 px-4 bg-[#2F5D46] text-white text-xs sm:text-sm font-medium rounded-xl hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>
+                        Book {heroMedium} at {heroSlot}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    <div className="flex items-center justify-between text-[11px] text-[#526056] px-1">
+                      <span>100% Confidential & Encrypted</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsChatOpen(true)}
+                        className="text-[#2F5D46] font-medium hover:underline underline-offset-4 cursor-pointer"
+                      >
+                        Have a question? Chat now →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-Width 4-Column Practice Credentials & Booking Bar Below Hero Split */}
+            <div className="mt-12 pt-8 border-t border-[#E4DFD7] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="p-5 rounded-xl bg-[#F3EFEA]/60 border border-[#E4DFD7] transition-all duration-200 hover:-translate-y-1 hover:shadow-xs hover:border-[#2F5D46]/40">
+                <p className="text-xs text-[#526056]">Academic & Clinical Training</p>
+                <p className="text-lg font-editorial font-semibold text-[#1E2621] mt-1">
+                  M.Phil. Psychology · M.Sc. Counselling
+                </p>
+                <p className="text-xs text-[#526056] mt-1">
+                  Research experience linked to NIMHANS, Bengaluru
+                </p>
+              </div>
+
+              <div className="p-5 rounded-xl bg-[#F3EFEA]/60 border border-[#E4DFD7] transition-all duration-200 hover:-translate-y-1 hover:shadow-xs hover:border-[#2F5D46]/40">
+                <p className="text-xs text-[#526056]">3 Flexible Session Modes</p>
+                <p className="text-lg font-editorial font-semibold text-[#1E2621] mt-1">
+                  HD Video · Voice Audio · Live Chat
+                </p>
+                <p className="text-xs text-[#526056] mt-1">
+                  Choose the comfort level that suits you best
+                </p>
+              </div>
+
+              <div className="p-5 rounded-xl bg-[#F3EFEA]/60 border border-[#E4DFD7] transition-all duration-200 hover:-translate-y-1 hover:shadow-xs hover:border-[#2F5D46]/40">
+                <p className="text-xs text-[#526056]">Clinical Track Record</p>
+                <p className="text-lg font-tabular font-semibold text-[#1E2621] mt-1">
+                  {content.sessionsCompleted} · {content.experienceYears}
+                </p>
+                <p className="text-xs text-[#526056] mt-1">
+                  {content.clientSatisfaction} across individual & holistic programs
+                </p>
+              </div>
+
+              <div className="p-5 rounded-xl bg-white border border-[#E4DFD7] flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:shadow-xs hover:border-[#2F5D46]/50">
+                <div>
+                  <p className="text-xs text-[#526056]">Live Website Material Editor</p>
+                  <p className="text-sm font-medium text-[#1E2621] mt-1">
+                    Customize bio, fees, & copy live anytime
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomizerOpen(true)}
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#2F5D46] hover:underline underline-offset-4 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Open Website Content Studio</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Interactive Self-Reflection & Therapy Matcher Section */}
+        <section
+          id="wellness-check"
+          className="py-16 md:py-24 bg-[#F3EFEA]/60 border-b border-[#E4DFD7]"
+        >
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <p className="text-xs text-[#526056]">
+                Interactive Self-Reflection · Personalized Therapy Guidance
+              </p>
+              <h2
+                className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
+                style={{ textWrap: 'balance' }}
+              >
+                How are you feeling right now? Select what resonates most with your current state.
+              </h2>
+              <p className="text-sm md:text-base text-[#526056] mt-3 leading-relaxed">
+                Every person’s inner journey is distinct. Click any state below to explore how{' '}
+                {content.counselorName} adapts her clinical and holistic methods to your specific emotional needs.
+              </p>
+            </div>
+
+            {/* Interactive Segmented Filter Tabs */}
+            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {content.wellnessMatcher.map((item) => {
+                const isActive = item.id === activeMatcher.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveMatcherId(item.id)}
+                    className={`p-4 rounded-xl border text-left transition-all duration-200 cursor-pointer ${
+                      isActive
+                        ? 'bg-[#2F5D46] text-white border-[#2F5D46] shadow-sm -translate-y-0.5'
+                        : 'bg-[#FAF8F5] text-[#1E2621] border-[#E4DFD7] hover:border-[#2F5D46]/60 hover:-translate-y-0.5 hover:bg-white'
+                    }`}
+                  >
+                    <p
+                      className={`text-[11px] ${
+                        isActive ? 'text-white/80' : 'text-[#526056]'
+                      }`}
+                    >
+                      Current Experience
+                    </p>
+                    <p className="text-sm sm:text-base font-semibold mt-0.5">{item.label}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Matcher Output Panel */}
+            <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 p-5 sm:p-8 md:p-10 rounded-2xl bg-[#FAF8F5] border border-[#E4DFD7] shadow-xs">
+              <div className="lg:col-span-5 flex flex-col justify-between space-y-6 border-b lg:border-b-0 lg:border-r border-[#E4DFD7] pb-6 lg:pb-0 lg:pr-8">
+                <div className="space-y-4">
+                  <p className="text-xs text-[#526056]">What You Might Be Experiencing</p>
+                  <p className="text-xl md:text-2xl font-editorial italic text-[#1E2621] leading-relaxed">
+                    {activeMatcher.feelingStatement}
+                  </p>
+                  <div className="pt-2">
+                    <p className="text-xs font-semibold text-[#1E2621]">
+                      Psychological Perspective
+                    </p>
+                    <p className="text-sm text-[#526056] mt-1 leading-relaxed">
+                      {activeMatcher.clinicalInsight}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-[#E4DFD7]/80">
+                  <p className="text-xs text-[#526056]">Recommended Therapeutic Modalities</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#2F5D46]">
+                    {activeMatcher.recommendedModalities.map((mod, idx) => (
+                      <React.Fragment key={mod}>
+                        {idx > 0 && <span className="text-[#526056]">·</span>}
+                        <span>{mod}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
+                    <span>How {content.counselorName} Helps You Heal</span>
+                    <span>1-on-1 Online Video · Audio · Chat</span>
+                  </div>
+                  <h3 className="text-2xl font-editorial font-semibold text-[#1E2621]">
+                    Tailored Integrative Roadmap for {activeMatcher.label}
+                  </h3>
+                  <p className="text-sm md:text-base text-[#526056] leading-relaxed">
+                    {activeMatcher.chitraApproach}
+                  </p>
+                </div>
+
+                <div className="p-4 sm:p-5 rounded-xl bg-[#F3EFEA] border border-[#E4DFD7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs text-[#526056]">
+                      Begin with a safe, unhurried conversation
+                    </p>
+                    <p className="text-sm font-semibold text-[#1E2621] mt-0.5">
+                      {activeMatcher.suggestedAction}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsChatOpen(true)}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white text-[#1E2621] border border-[#E4DFD7] hover:border-[#2F5D46] text-xs font-medium rounded-lg transition-all cursor-pointer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-[#2F5D46]" />
+                      <span>Chat First</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openBookingWith(
+                          activeMatcher.recommendedPackageId,
+                          `Seeking support for: ${activeMatcher.label} — ${activeMatcher.feelingStatement}`
+                        )
+                      }
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 cursor-pointer"
+                    >
+                      <span>Book This Focus Area</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. About Ms. Chitra Kadu & Integrative Philosophy Section (Using Real Profile Photo) */}
+        <section id="about" className="py-16 md:py-24 border-b border-[#E4DFD7]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+              {/* Left Column: Real Portrait of Ms. Chitra Kadu & Credentials Card */}
+              <div className="lg:col-span-5 flex flex-col justify-between space-y-6">
+                <div className="group relative rounded-2xl overflow-hidden border border-[#E4DFD7] bg-[#F3EFEA] aspect-[3/4] shadow-xs">
+                  {!imgErrors.portrait ? (
+                    <img
+                      src={IMAGES.chitraPortrait}
+                      alt={content.counselorName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgErrors((prev) => ({ ...prev, portrait: true }))}
+                      className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center">
+                      <p className="font-editorial text-2xl text-[#1E2621]">
+                        {content.counselorName}
+                      </p>
+                      <p className="text-xs text-[#526056] mt-1">{content.credentialsSummary}</p>
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-6 text-white">
+                    <p className="text-xs text-white/85">
+                      Founder & Lead Counseling Psychologist · {content.brandName}
+                    </p>
+                    <h3 className="text-2xl font-editorial font-semibold mt-0.5">
+                      {content.counselorName}
+                    </h3>
+                    <p className="text-xs text-white/90 mt-1">{content.languagesSpoken}</p>
+                  </div>
+                </div>
+
+                {/* Academic Qualifications Box */}
+                <div className="p-6 rounded-2xl bg-[#F3EFEA]/80 border border-[#E4DFD7] space-y-3 transition-all duration-200 hover:border-[#2F5D46]/50">
+                  <p className="text-xs font-semibold text-[#1E2621]">
+                    Academic Credentials & Clinical Affiliations
+                  </p>
+                  <ul className="space-y-2 text-xs md:text-sm text-[#526056]">
+                    {content.qualifications.map((q, i) => (
+                      <li key={i} className="flex items-start gap-2.5">
+                        <Check className="w-4 h-4 text-[#2F5D46] shrink-0 mt-0.5" />
+                        <span>{q}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {/* Right Column: Editorial Bio & 4 Numbered Therapeutic Pillars */}
+              <div className="lg:col-span-7 flex flex-col justify-between space-y-8">
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#526056]">
+                    <span className="font-medium text-[#2F5D46]">Meet Your Psychologist</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Clinical Depth Meets Mindful Compassion</span>
+                  </div>
+
+                  <h2
+                    className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] leading-tight"
+                    style={{ textWrap: 'balance' }}
+                  >
+                    {content.aboutHeading}
+                  </h2>
+
+                  <p className="text-base md:text-lg font-medium text-[#1E2621] leading-relaxed">
+                    {content.aboutLead}
+                  </p>
+
+                  <p className="text-sm md:text-base text-[#526056] leading-relaxed">
+                    {content.aboutBioParagraph1}
+                  </p>
+
+                  <p className="text-sm md:text-base text-[#526056] leading-relaxed">
+                    {content.aboutBioParagraph2}
+                  </p>
+                </div>
+
+                {/* 4 Numbered Therapeutic Modalities */}
+                <div className="space-y-4 pt-4 border-t border-[#E4DFD7]">
+                  <p className="text-xs font-semibold text-[#1E2621]">
+                    Core Evidence-Based & Integrative Modalities Practiced
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {content.therapeuticModalities.map((mod) => (
+                      <div
+                        key={mod.index}
+                        onClick={() =>
+                          openBookingWith(
+                            'individual-session',
+                            `Interested in ${mod.name} with ${content.counselorName}`
+                          )
+                        }
+                        className="p-5 rounded-xl bg-white border border-[#E4DFD7] space-y-2 transition-all duration-200 hover:-translate-y-1 hover:shadow-sm hover:border-[#2F5D46]/60 cursor-pointer group"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-tabular font-semibold text-[#2F5D46]">
+                            {mod.index}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-[#526056] opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                        </div>
+                        <h3 className="text-lg font-editorial font-semibold text-[#1E2621] group-hover:text-[#2F5D46] transition-colors">
+                          {mod.name}
+                        </h3>
+                        <p className="text-xs md:text-sm text-[#526056] leading-relaxed">
+                          {mod.summary}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Asymmetric Bento-Grid of Counselling Specializations (Completely Responsive, Fixed Button Layout) */}
+        <section
+          id="specializations"
+          className="py-16 md:py-24 bg-[#F3EFEA]/40 border-b border-[#E4DFD7]"
+        >
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="max-w-2xl">
+                <p className="text-xs text-[#526056]">
+                  Specialized Online Counselling & Therapy Programs
+                </p>
+                <h2
+                  className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Structured psychological care tailored to what you are navigating.
+                </h2>
+              </div>
+
+              {/* Interactive Filter Controls */}
+              <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#F3EFEA] rounded-xl border border-[#E4DFD7] w-fit">
+                {(
+                  [
+                    { id: 'all', label: 'All Areas' },
+                    { id: 'clinical', label: 'Anxiety & Stress' },
+                    { id: 'emotional', label: 'Mood & Transitions' },
+                    { id: 'relationships', label: 'Relationships' },
+                    { id: 'holistic', label: 'Mind-Body Holistic' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSpecFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                      specFilter === tab.id
+                        ? 'bg-[#2F5D46] text-white shadow-xs'
+                        : 'text-[#526056] hover:text-[#1E2621] hover:bg-white/60'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Responsive Bento Grid — overflow-hidden + flex-wrap footer guarantees zero button overflow on any screen */}
+            <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredSpecializations.map((spec) => {
+                const isWide = spec.featured && specFilter === 'all';
+                return (
+                  <div
+                    key={spec.id}
+                    className={`group rounded-2xl bg-white border border-[#E4DFD7] p-5 sm:p-7 flex flex-col justify-between overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-md hover:border-[#2F5D46]/60 ${
+                      isWide ? 'lg:col-span-2' : 'lg:col-span-1'
+                    }`}
+                  >
+                    <div className="space-y-3.5">
+                      {/* Quiet 1-line text kicker with · separator */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
+                        <span className="font-medium text-[#2F5D46]">{spec.index}</span>
+                        <span className="font-tabular">{spec.sessionDuration}</span>
+                      </div>
+
+                      <h3
+                        onClick={() => setSelectedSpecDetail(spec)}
+                        className="text-xl sm:text-2xl font-editorial font-semibold text-[#1E2621] group-hover:text-[#2F5D46] transition-colors cursor-pointer"
+                      >
+                        {spec.title}
+                      </h3>
+
+                      <p className="text-xs text-[#526056]">{spec.subtitle}</p>
+
+                      <p className="text-sm text-[#526056] leading-relaxed">
+                        {spec.description}
+                      </p>
+
+                      <div className="pt-2 space-y-1.5">
+                        <p className="text-xs font-semibold text-[#1E2621]">
+                          Key Therapeutic Outcomes:
+                        </p>
+                        <ul className="space-y-1.5 text-xs text-[#526056]">
+                          {spec.outcomes.map((outcome, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <Check className="w-3.5 h-3.5 text-[#2F5D46] shrink-0 mt-0.5" />
+                              <span>{outcome}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {/* Responsive Card Footer: flex-wrap ensures Book Session button never crosses card border */}
+                    <div className="mt-6 pt-4 border-t border-[#E4DFD7] flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSpecDetail(spec)}
+                        className="text-xs font-medium text-[#526056] hover:text-[#2F5D46] underline underline-offset-4 transition-colors cursor-pointer"
+                      >
+                        View Clinical Approach
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openBookingWith(
+                            'individual-session',
+                            `Consultation for: ${spec.title}`
+                          )
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#F3EFEA] group-hover:bg-[#2F5D46] text-[#1E2621] group-hover:text-white text-xs font-medium rounded-lg transition-all duration-150 cursor-pointer"
+                      >
+                        <span>Book Session</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Visual Bento Sanctuary Card */}
+              {specFilter === 'all' && (
+                <div className="lg:col-span-1 rounded-2xl overflow-hidden border border-[#E4DFD7] bg-[#F3EFEA] flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:shadow-md hover:border-[#2F5D46]/60">
+                  <div className="relative h-52 w-full bg-[#E4DFD7] overflow-hidden">
+                    {!imgErrors.bento ? (
+                      <img
+                        src={IMAGES.mindfulnessBento}
+                        alt="Mindful journaling and herbal tea still life"
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgErrors((prev) => ({ ...prev, bento: true }))}
+                        className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center p-6 text-center">
+                        <Sparkles className="w-8 h-8 text-[#2F5D46]" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <p className="text-xs text-[#526056]">Between-Session Care</p>
+                      <h3 className="text-xl font-editorial font-semibold text-[#1E2621]">
+                        Guided Reflection, Breathwork & Chat Check-Ins
+                      </h3>
+                      <p className="text-xs text-[#526056] leading-relaxed">
+                        Every consultation includes personalized CBT reflection prompts and gentle yogic mindfulness exercises so your healing continues peacefully between sessions.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openBookingWith('holistic-package')}
+                      className="w-full py-2.5 px-4 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] transition-all cursor-pointer"
+                    >
+                      Explore 4-Session Holistic Plan
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* 6. How Online Counselling Works (Video · Audio · Chat) + Consultation Packages Section */}
+        <section id="packages" className="py-16 md:py-24 border-b border-[#E4DFD7]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-20">
+            {/* Part A: 3 Interactive Ways to Connect (Video, Audio, Chat) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div className="lg:col-span-7 space-y-6">
+                <p className="text-xs text-[#526056]">
+                  Effortless, Private & Accessible · Connect on Your Terms
+                </p>
+                <h2
+                  className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Choose how you want to connect with {content.counselorName}: Video, Audio, or Live Chat.
+                </h2>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                  {(
+                    [
+                      {
+                        mode: 'Video Call' as const,
+                        icon: Video,
+                        title: '01. HD Video Session',
+                        tag: 'Face-to-Face Connection',
+                        desc: 'Ideal for deeper therapeutic presence, non-verbal warmth, and guided breathwork from your quiet room.',
+                        actionLabel: 'Book Video Session',
+                      },
+                      {
+                        mode: 'Audio Call' as const,
+                        icon: Phone,
+                        title: '02. Voice Audio Call',
+                        tag: 'Camera-Off Comfort',
+                        desc: 'Speak freely and comfortably without camera self-consciousness—perfect when you want to relax and just talk.',
+                        actionLabel: 'Book Audio Session',
+                      },
+                      {
+                        mode: 'Live Chat' as const,
+                        icon: MessageSquare,
+                        title: '03. Live Text Chat',
+                        tag: 'Silent & Private Texting',
+                        desc: 'Express your thoughts in writing in real-time with Ms. Chitra Kadu—ideal when you need complete acoustic privacy.',
+                        actionLabel: 'Start or Book Chat',
+                      },
+                    ]
+                  ).map((m) => {
+                    const Icon = m.icon;
+                    return (
+                      <div
+                        key={m.mode}
+                        className="p-5 rounded-xl bg-[#F3EFEA]/70 border border-[#E4DFD7] flex flex-col justify-between space-y-4 transition-all duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-sm hover:border-[#2F5D46]/60"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="w-8 h-8 rounded-lg bg-[#2F5D46]/10 text-[#2F5D46] flex items-center justify-center">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <span className="text-[11px] text-[#526056]">{m.tag}</span>
+                          </div>
+                          <h3 className="text-lg font-editorial font-semibold text-[#1E2621]">
+                            {m.title}
+                          </h3>
+                          <p className="text-xs text-[#526056] leading-relaxed">{m.desc}</p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (m.mode === 'Live Chat') {
+                              setIsChatOpen(true);
+                            } else {
+                              openBookingWith('individual-session', undefined, m.mode);
+                            }
+                          }}
+                          className="w-full py-2 px-3 rounded-lg bg-white border border-[#E4DFD7] hover:bg-[#2F5D46] hover:text-white hover:border-[#2F5D46] text-xs font-medium text-[#1E2621] transition-colors cursor-pointer"
+                        >
+                          {m.actionLabel}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5">
+                <div className="rounded-2xl overflow-hidden border border-[#E4DFD7] bg-[#F3EFEA] shadow-xs">
+                  <div className="aspect-[4/3] relative overflow-hidden">
+                    {!imgErrors.online ? (
+                      <img
+                        src={IMAGES.onlineSession}
+                        alt="Private online counselling setup at home"
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgErrors((prev) => ({ ...prev, online: true }))}
+                        className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center p-8">
+                        <Video className="w-10 h-10 text-[#2F5D46]" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-5 bg-white flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-medium text-[#1E2621]">
+                        Zero Commute · 100% Confidential
+                      </p>
+                      <p className="text-xs text-[#526056] mt-0.5">
+                        Available across India & globally via Video, Audio & Chat
+                      </p>
+                    </div>
+                    <ShieldCheck className="w-5 h-5 text-[#2F5D46] shrink-0" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Part B: Transparent Session Packages */}
+            <div className="space-y-8">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs text-[#526056]">
+                    Transparent Consultation Plans · Direct Booking with {content.counselorName}
+                  </p>
+                  <h2
+                    className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-1"
+                    style={{ textWrap: 'balance' }}
+                  >
+                    Select a consultation plan that fits your journey.
+                  </h2>
+                </div>
+                <p className="text-xs text-[#526056] font-tabular">
+                  {content.consultationHours}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+                {content.sessionPackages.map((pkg) => (
+                  <div
+                    key={pkg.id}
+                    className={`rounded-2xl p-6 sm:p-8 flex flex-col justify-between border transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${
+                      pkg.recommended
+                        ? 'bg-[#F3EFEA] border-[#2F5D46]'
+                        : 'bg-white border-[#E4DFD7] hover:border-[#2F5D46]/60'
+                    }`}
+                  >
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
+                        <span>{pkg.subtitle}</span>
+                        {pkg.recommended && (
+                          <span className="font-semibold text-[#2F5D46]">Most Chosen</span>
+                        )}
+                      </div>
+
+                      <h3 className="text-2xl font-editorial font-semibold text-[#1E2621]">
+                        {pkg.name}
+                      </h3>
+
+                      <div className="flex flex-wrap items-baseline gap-2 pt-1">
+                        <span className="text-3xl font-tabular font-semibold text-[#1E2621]">
+                          {pkg.priceINR}
+                        </span>
+                        <span className="text-xs font-tabular text-[#526056]">
+                          / {pkg.duration} · {pkg.format}
+                        </span>
+                      </div>
+
+                      <p className="text-sm text-[#526056] leading-relaxed">
+                        {pkg.description}
+                      </p>
+
+                      <div className="pt-3 border-t border-[#E4DFD7] space-y-2">
+                        <p className="text-xs font-semibold text-[#1E2621]">What’s Included:</p>
+                        <ul className="space-y-2 text-xs text-[#526056]">
+                          {pkg.includes.map((inc, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <Check className="w-3.5 h-3.5 text-[#2F5D46] shrink-0 mt-0.5" />
+                              <span>{inc}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="mt-8 pt-4 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => openBookingWith(pkg.id)}
+                        className={`w-full py-3 px-4 rounded-xl text-xs font-medium transition-all duration-150 cursor-pointer ${
+                          pkg.recommended
+                            ? 'bg-[#2F5D46] text-white hover:bg-[#244836]'
+                            : 'bg-[#1E2621] text-white hover:bg-[#2F5D46]'
+                        }`}
+                      >
+                        Schedule {pkg.name}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Saved User Bookings Banner */}
+              {bookedSessions.length > 0 && (
+                <div className="p-5 sm:p-6 rounded-2xl bg-[#2F5D46]/8 border border-[#2F5D46]/30 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[#2F5D46]">
+                        Your Reserved Consultations on {content.brandName}
+                      </p>
+                      <p className="text-xs text-[#526056]">
+                        Saved locally on your device for quick reference
+                      </p>
+                    </div>
+                    <span className="text-xs font-tabular text-[#1E2621] font-medium">
+                      {bookedSessions.length}{' '}
+                      {bookedSessions.length === 1 ? 'Session' : 'Sessions'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {bookedSessions.map((b) => (
+                      <div
+                        key={b.id}
+                        className="p-4 rounded-xl bg-white border border-[#E4DFD7] flex flex-wrap items-center justify-between gap-4"
+                      >
+                        <div>
+                          <p className="text-xs font-tabular text-[#2F5D46] font-medium">
+                            Ref: {b.id} · {b.medium} ({b.language})
+                          </p>
+                          <p className="text-sm font-semibold text-[#1E2621] mt-0.5">
+                            {b.packageName}
+                          </p>
+                          <p className="text-xs font-tabular text-[#526056] mt-0.5">
+                            {b.dateLabel} at {b.timeSlot} · Client: {b.clientName}
+                          </p>
+                        </div>
+                        <span className="text-sm font-tabular font-semibold text-[#1E2621] shrink-0">
+                          {b.priceINR}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* 7. Proof of Impact / Client Stories Section */}
+        <section id="stories" className="py-16 md:py-24 bg-[#F3EFEA]/50 border-b border-[#E4DFD7]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <p className="text-xs text-[#526056]">
+                Client Reflections & Therapeutic Outcomes · {content.brandName}
+              </p>
+              <h2
+                className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
+                style={{ textWrap: 'balance' }}
+              >
+                Real stories of calm, clarity, and emotional restoration.
+              </h2>
+            </div>
+
+            <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+              {content.clientStories.map((story) => (
+                <div
+                  key={story.id}
+                  className="p-6 sm:p-8 rounded-2xl bg-white border border-[#E4DFD7] flex flex-col justify-between space-y-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-md hover:border-[#2F5D46]/50"
+                >
+                  <div className="space-y-4">
+                    <div className="text-xs text-[#526056] flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-[#2F5D46]">{story.therapyType}</span>
+                      <span>{story.location}</span>
+                    </div>
+
+                    <p className="text-base font-editorial italic text-[#1E2621] leading-relaxed">
+                      “{story.quote}”
+                    </p>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E4DFD7] space-y-3">
+                    <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E4DFD7]/80 text-xs space-y-1">
+                      <p className="text-[#526056]">
+                        <strong className="text-[#1E2621] font-medium">Before:</strong>{' '}
+                        {story.beforeContext}
+                      </p>
+                      <p className="text-[#2F5D46] font-medium">
+                        <strong className="text-[#1E2621]">Outcome:</strong> {story.outcomeMetric}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#1E2621]">{story.clientName}</span>
+                      <span className="text-[#526056]">{story.clientRole}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 8. FAQ & Confidential Inquiry Section */}
+        <section id="faq" className="py-16 md:py-24 border-b border-[#E4DFD7]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+              {/* Left 7 Cols: Interactive FAQ Accordion */}
+              <div className="lg:col-span-7 space-y-6">
+                <div>
+                  <p className="text-xs text-[#526056]">Common Questions Answered</p>
+                  <h2
+                    className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
+                    style={{ textWrap: 'balance' }}
+                  >
+                    Everything you need to know before your first consultation.
+                  </h2>
+                </div>
+
+                <div className="divide-y divide-[#E4DFD7] border-t border-b border-[#E4DFD7]">
+                  {content.faqs.map((faq) => {
+                    const isOpen = openFaqId === faq.id;
+                    return (
+                      <div key={faq.id} className="py-4">
+                        <button
+                          type="button"
+                          onClick={() => setOpenFaqId(isOpen ? '' : faq.id)}
+                          className="w-full flex items-center justify-between gap-4 text-left py-1 group cursor-pointer"
+                          aria-expanded={isOpen}
+                        >
+                          <span className="text-base md:text-lg font-editorial font-semibold text-[#1E2621] group-hover:text-[#2F5D46] transition-colors">
+                            {faq.question}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#526056] shrink-0 transition-transform duration-150 ${
+                              isOpen ? 'rotate-180 text-[#2F5D46]' : ''
+                            }`}
+                          />
+                        </button>
+                        {isOpen && (
+                          <p className="text-sm text-[#526056] leading-relaxed mt-2.5 pr-4">
+                            {faq.answer}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right 5 Cols: Validated Confidential Inquiry / Lead Capture Form */}
+              <div className="lg:col-span-5">
+                <div className="p-6 sm:p-8 rounded-2xl bg-[#F3EFEA] border border-[#E4DFD7] space-y-5">
+                  <div>
+                    <p className="text-xs text-[#526056]">Direct & Confidential Message</p>
+                    <h3 className="text-2xl font-editorial font-semibold text-[#1E2621] mt-1">
+                      Ask Ms. Chitra Kadu a Question
+                    </h3>
+                    <p className="text-xs text-[#526056] mt-1 leading-relaxed">
+                      Not sure whether to start with Video, Audio, or Chat? Send a confidential note or open our Live Chat Desk.
+                    </p>
+                  </div>
+
+                  {inquirySubmitted ? (
+                    <div className="p-6 rounded-xl bg-white border border-[#2F5D46]/30 text-center space-y-3">
+                      <div className="w-10 h-10 rounded-full bg-[#2F5D46] text-white flex items-center justify-center mx-auto">
+                        <Check className="w-5 h-5" />
+                      </div>
+                      <h4 className="text-xl font-editorial font-semibold text-[#1E2621]">
+                        Thank you, {inquiryName}.
+                      </h4>
+                      <p className="text-xs text-[#526056] leading-relaxed">
+                        Your confidential inquiry regarding{' '}
+                        <strong className="text-[#1E2621]">{inquiryTopic}</strong> has been received.{' '}
+                        {content.counselorName}’s desk at {content.brandName} will reach out to you at{' '}
+                        <span className="text-[#1E2621] font-medium">{inquiryEmail}</span> shortly.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInquirySubmitted(false);
+                          setInquiryMessage('');
+                        }}
+                        className="text-xs font-medium text-[#2F5D46] underline underline-offset-4 cursor-pointer"
+                      >
+                        Send another message
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleInquirySubmit} className="space-y-4">
+                      {inquiryError && (
+                        <div className="p-3 rounded-lg bg-[#9E3B33]/10 border border-[#9E3B33]/30 text-xs text-[#9E3B33] font-medium">
+                          {inquiryError}
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#1E2621] mb-1">
+                          Your Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={inquiryName}
+                          onChange={(e) => setInquiryName(e.target.value)}
+                          placeholder="Enter your name"
+                          className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-[#1E2621] mb-1">
+                            Email Address *
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            value={inquiryEmail}
+                            onChange={(e) => setInquiryEmail(e.target.value)}
+                            placeholder="you@example.com"
+                            className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#1E2621] mb-1">
+                            Phone (Optional)
+                          </label>
+                          <input
+                            type="tel"
+                            value={inquiryPhone}
+                            onChange={(e) => setInquiryPhone(e.target.value)}
+                            placeholder="+91 98765 43210"
+                            className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm font-tabular text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#1E2621] mb-1">
+                          Area of Support
+                        </label>
+                        <select
+                          value={inquiryTopic}
+                          onChange={(e) => setInquiryTopic(e.target.value)}
+                          className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
+                        >
+                          <option value="Individual Counselling & CBT">
+                            Individual Counselling & CBT
+                          </option>
+                          <option value="Anxiety, Stress & Sleep Restoration">
+                            Anxiety, Stress & Sleep Restoration
+                          </option>
+                          <option value="Relationship & Interpersonal Therapy">
+                            Relationship & Interpersonal Therapy
+                          </option>
+                          <option value="Holistic Mind-Body & Yoga Wellness">
+                            Holistic Mind-Body & Yoga Wellness
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#1E2621] mb-1">
+                          Your Confidential Question or Note *
+                        </label>
+                        <textarea
+                          rows={3}
+                          required
+                          value={inquiryMessage}
+                          onChange={(e) => setInquiryMessage(e.target.value)}
+                          placeholder="How can Ms. Chitra Kadu support you?"
+                          className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full py-3 px-5 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 cursor-pointer"
+                      >
+                        Send Confidential Inquiry
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* 9. Quiet Sanctuary Footer with Enrich My Health Logo */}
+      <footer className="bg-[#F3EFEA] border-t border-[#E4DFD7] py-12 md:py-16">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#E4DFD7]">
+            <div className="md:col-span-5 space-y-3">
+              {!imgErrors.logo ? (
+                <img
+                  src={IMAGES.brandLogo}
+                  alt={`${content.brandName} — ${content.brandTagline}`}
+                  referrerPolicy="no-referrer"
+                  className="h-14 sm:h-16 w-auto object-contain select-none"
+                />
+              ) : (
+                <p className="text-2xl font-editorial font-semibold text-[#1E2621]">
+                  {content.brandName}
+                </p>
+              )}
+              <p className="text-sm font-medium text-[#1E2621]">
+                Lead Psychologist: {content.counselorName}
+              </p>
+              <p className="text-xs text-[#526056]">{content.credentialsSummary}</p>
+              <p className="text-xs text-[#526056] max-w-sm leading-relaxed">
+                Dedicated online counselling, psychotherapy, and integrative mental wellness platform offering 1-on-1 Video, Audio, and Live Chat consultations.
+              </p>
+            </div>
+
+            <div className="md:col-span-3 space-y-2.5">
+              <p className="text-xs font-semibold text-[#1E2621]">Quick Links</p>
+              <ul className="space-y-2 text-xs text-[#526056]">
+                <li>
+                  <a href="#about" className="hover:text-[#2F5D46] transition-colors">
+                    About Ms. Chitra Kadu
+                  </a>
+                </li>
+                <li>
+                  <a href="#specializations" className="hover:text-[#2F5D46] transition-colors">
+                    Counselling Specializations
+                  </a>
+                </li>
+                <li>
+                  <a href="#wellness-check" className="hover:text-[#2F5D46] transition-colors">
+                    Interactive Wellness Check
+                  </a>
+                </li>
+                <li>
+                  <a href="#packages" className="hover:text-[#2F5D46] transition-colors">
+                    Session Plans (Video / Audio / Chat)
+                  </a>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setIsChatOpen(true)}
+                    className="text-[#2F5D46] font-medium hover:underline underline-offset-4 cursor-pointer"
+                  >
+                    Open Live Chat Consultation
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setIsCustomizerOpen(true)}
+                    className="text-[#526056] hover:text-[#1E2621] underline underline-offset-4 cursor-pointer"
+                  >
+                    Customize Website Material
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div className="md:col-span-4 space-y-2.5">
+              <p className="text-xs font-semibold text-[#1E2621]">Practice Contact & Hours</p>
+              <div className="space-y-2 text-xs text-[#526056]">
+                <p className="flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-[#2F5D46] shrink-0 mt-0.5" />
+                  <span>{content.practiceAddress}</span>
+                </p>
+                <p className="flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 text-[#2F5D46] shrink-0" />
+                  <span>{content.contactEmail}</span>
+                </p>
+                <p className="flex items-center gap-2 font-tabular">
+                  <Phone className="w-3.5 h-3.5 text-[#2F5D46] shrink-0" />
+                  <span>{content.contactPhone}</span>
+                </p>
+                <p className="flex items-center gap-2 font-tabular">
+                  <Clock className="w-3.5 h-3.5 text-[#2F5D46] shrink-0" />
+                  <span>{content.consultationHours}</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#526056]">
+            <p>
+              © {new Date().getFullYear()} {content.brandName} ({content.counselorName}). All rights reserved.
+            </p>
+            <p>
+              Confidential Online Counselling · Not an emergency crisis line (For acute crisis in India, call Tele-MANAS at 14416)
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Floating Interactive Chat Trigger Button (Bottom Right) */}
+      <button
+        type="button"
+        onClick={() => setIsChatOpen(true)}
+        className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#2F5D46] text-white text-xs font-medium shadow-lg hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 cursor-pointer"
+        aria-label="Open Live Chat Consultation"
+      >
+        <MessageSquare className="w-4 h-4" />
+        <span>Live Chat Consultation</span>
+      </button>
+
+      {/* Specialization Detail Modal */}
+      {selectedSpecDetail && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E2621]/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg bg-[#FAF8F5] border border-[#E4DFD7] rounded-2xl p-6 md:p-8 space-y-5 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs text-[#2F5D46] font-medium">
+                  {selectedSpecDetail.index} · {selectedSpecDetail.sessionDuration}
+                </p>
+                <h3 className="text-2xl font-editorial font-semibold text-[#1E2621] mt-1">
+                  {selectedSpecDetail.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedSpecDetail(null)}
+                className="p-1.5 text-[#526056] hover:text-[#1E2621] rounded-lg cursor-pointer"
+                aria-label="Close specialization details"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[#526056]">{selectedSpecDetail.modalities}</p>
+
+            <p className="text-sm text-[#1E2621] leading-relaxed">
+              {selectedSpecDetail.description}
+            </p>
+
+            <div className="p-4 rounded-xl bg-[#F3EFEA] border border-[#E4DFD7] space-y-2">
+              <p className="text-xs font-semibold text-[#1E2621]">
+                What We Work On Together in Session:
+              </p>
+              <ul className="space-y-1.5 text-xs text-[#526056]">
+                {selectedSpecDetail.outcomes.map((o, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <Check className="w-3.5 h-3.5 text-[#2F5D46] shrink-0 mt-0.5" />
+                    <span>{o}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedSpecDetail(null)}
+                className="px-4 py-2 text-xs font-medium text-[#526056] hover:text-[#1E2621] cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const title = selectedSpecDetail.title;
+                  setSelectedSpecDetail(null);
+                  openBookingWith('individual-session', `Consultation focus: ${title}`);
+                }}
+                className="px-5 py-2.5 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] transition-colors cursor-pointer"
+              >
+                Book Session for This Area
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive 1-on-1 Booking Modal (Video, Audio, Chat) */}
+      <BookingModal
+        isOpen={isBookingOpen}
+        onClose={() => setIsBookingOpen(false)}
+        content={content}
+        initialPackageId={bookingPackageId}
+        initialMedium={bookingMedium}
+        initialTimeSlot={bookingTimeSlot}
+        initialConcernText={bookingConcernText}
+        onBookingComplete={(newBooking) => {
+          setBookedSessions((prev) => [newBooking, ...prev]);
+        }}
+        onOpenLiveChat={() => setIsChatOpen(true)}
+      />
+
+      {/* Interactive Live Chat Consultation Drawer */}
+      <ChatConsultationDrawer
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        content={content}
+        onBookFromChat={(pkgId, medium, concern) => {
+          openBookingWith(pkgId, concern, medium);
+        }}
+      />
+
+      {/* Interactive Content & Material Studio Drawer */}
+      <ContentCustomizerDrawer
+        isOpen={isCustomizerOpen}
+        onClose={() => setIsCustomizerOpen(false)}
+        content={content}
+        onSave={handleSaveCustomContent}
+        onReset={handleResetCustomContent}
+      />
+    </div>
+  );
+}

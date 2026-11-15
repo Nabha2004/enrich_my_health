@@ -1,0 +1,6 @@
+{
+  "name": "Chitra Kadu — Online Counselling, Therapy & Mental Wellness",
+  "description": "Confidential 1-on-1 online counselling, psychotherapy, and holistic mental wellness consultations with Ms. Chitra Kadu (M.Phil. Psychology, M.Sc. Psychotherapy & Counselling).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
