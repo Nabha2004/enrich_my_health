@@ -234,11 +234,74 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  const handleCancelAndRelease = async (bookingId: string, slotKey: string) => {
-    setBusyBookingId(bookingId);
+  const handleCancelAndRelease = async (booking: AdminBookingRecord) => {
+    setBusyBookingId(booking.bookingId);
+    setErrorMsg('');
+    setActionNotice(null);
+
+    const fallbackMailto = `mailto:${encodeURIComponent(booking.clientEmail)}?subject=${encodeURIComponent(
+      `Booking Cancelled (${booking.bookingId}) — Enrich My Health`
+    )}&body=${encodeURIComponent(
+      [
+        `Dear ${booking.clientName},`,
+        ``,
+        `Your consultation request for ${booking.packageName} (${booking.medium}) on ${booking.dateLabel} at ${booking.timeSlot} (Ref: ${booking.bookingId}) has been cancelled, and the slot has been released.`,
+        ``,
+        `If you have already made a payment or would like to book another slot, please reply to this email.`,
+        ``,
+        `Warm regards,`,
+        `Enrich My Health · Ms. Chitra Kadu`,
+      ].join('\n')
+    )}`;
+
     try {
-      await releaseBookedSlot(bookingId, slotKey);
+      await releaseBookedSlot(booking.bookingId, booking.slotKey);
+
+      let emailNote: { type: 'success' | 'warning'; text: string; fallbackMailto?: string } = {
+        type: 'warning',
+        text: `Cancelled ${booking.bookingId} and reopened the slot. Click below to send the cancellation email to ${booking.clientEmail}.`,
+        fallbackMailto,
+      };
+
+      if (user) {
+        try {
+          const idToken = await user.getIdToken();
+          const res = await fetch('/api/send-booking-cancelled', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              bookingId: booking.bookingId,
+              clientName: booking.clientName,
+              clientEmail: booking.clientEmail,
+              packageName: booking.packageName,
+              dateLabel: booking.dateLabel,
+              timeSlot: booking.timeSlot,
+              medium: booking.medium,
+            }),
+          });
+          const data = await res.json();
+          if (res.ok && data?.sent) {
+            emailNote = {
+              type: 'success',
+              text: `Booking ${booking.bookingId} cancelled and slot reopened. Cancellation email sent to ${booking.clientEmail}.`,
+            };
+          } else if (data?.configured === false) {
+            emailNote = {
+              type: 'warning',
+              text: `Cancelled ${booking.bookingId} and reopened the slot, but automatic email is not configured yet. You can send the cancellation email below.`,
+              fallbackMailto,
+            };
+          }
+        } catch {
+          // Keep fallback mailto notice if email request fails
+        }
+      }
+
       await loadBookings();
+      setActionNotice(emailNote);
     } catch {
       setErrorMsg('Could not cancel and release this slot. Please try again.');
     } finally {
@@ -723,7 +786,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => void handleCancelAndRelease(b.bookingId, b.slotKey)}
+                              onClick={() => void handleCancelAndRelease(b)}
                               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#9E3B33]/40 text-[#9E3B33] hover:bg-[#9E3B33]/10 rounded-lg text-xs font-medium disabled:opacity-50 cursor-pointer"
                             >
                               <XCircle className="w-3.5 h-3.5" />
