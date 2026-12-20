@@ -1,3 +1,6 @@
+import mindfulnessBentoImg from '../assets/images/therapy_mindfulness_bento_1794428881582.jpg';
+import onlineSessionImg from '../assets/images/online_session_sanctuary_1794428881461.jpg';
+
 export interface SpecializationItem {
   id: string;
   index: string;
@@ -51,6 +54,36 @@ export interface FAQItem {
   answer: string;
 }
 
+export interface PaymentSettings {
+  gpayUpiId: string;
+  gpayAccountName: string;
+  gpayQrImage: string;
+  paytmUpiId: string;
+  paytmNumber: string;
+  paytmQrImage: string;
+  paypalEmail: string;
+  paypalMeUrl: string;
+  inrPerUsd: number;
+  ownerNotificationEmail: string;
+  fixedQrAmountINR: number;
+}
+
+export interface SectionVisibility {
+  heroPlanner: boolean;
+  trustBar: boolean;
+  about: boolean;
+  modalities: boolean;
+  wellnessMatcher: boolean;
+  specializations: boolean;
+  consultationModes: boolean;
+  process: boolean;
+  packages: boolean;
+  clientStories: boolean;
+  faq: boolean;
+  contactInquiry: boolean;
+  floatingChat: boolean;
+}
+
 export interface PracticeContent {
   brandName: string;
   brandTagline: string;
@@ -90,13 +123,15 @@ export interface PracticeContent {
   contactPhone: string;
   practiceAddress: string;
   consultationHours: string;
+  paymentSettings: PaymentSettings;
+  sectionVisibility: SectionVisibility;
 }
 
 export const IMAGES = {
   brandLogo: '/images/enrich_my_health_logo.png?v=2',
   chitraPortrait: '/images/chitra_kadu_profile.jpg',
-  mindfulnessBento: '/src/assets/images/therapy_mindfulness_bento_1794428881582.jpg',
-  onlineSession: '/src/assets/images/online_session_sanctuary_1794428881461.jpg',
+  mindfulnessBento: mindfulnessBentoImg,
+  onlineSession: onlineSessionImg,
 };
 
 export const DEFAULT_PRACTICE_CONTENT: PracticeContent = {
@@ -405,7 +440,7 @@ export const DEFAULT_PRACTICE_CONTENT: PracticeContent = {
       id: 'faq-1',
       question: 'Can I choose between Video, Audio, or Live Chat for my consultation?',
       answer:
-        'Yes! On Enrich My Health, you can select your preferred consultation medium when booking—HD Video Call, Voice-Only Audio Call, or Live Text Chat. You can also start with Chat or Audio if you feel shy on camera and switch to Video whenever you feel ready.',
+        'Yes! On Enrich My Health, you can select your preferred consultation medium when booking—Video Call, Voice-Only Audio Call, or Live Text Chat. You can also start with Chat or Audio if you feel shy on camera and switch to Video whenever you feel ready.',
     },
     {
       id: 'faq-2',
@@ -432,20 +467,64 @@ export const DEFAULT_PRACTICE_CONTENT: PracticeContent = {
         'While many clients feel lighter and clearer after their very first conversation, meaningful cognitive and emotional shifts typically unfold over 4 to 8 regular sessions. During your initial consultation, Ms. Chitra will discuss a pace that fits your goals.',
     },
   ],
-  contactEmail: 'care@enrichmyhealth.com',
-  contactPhone: '+91 98450 62108',
+  contactEmail: 'enrichmyhealth@gmail.com',
+  contactPhone: '+91 9482146334',
   practiceAddress: 'Enrich My Health · Online Practice & HSR Layout Sanctuary, Bengaluru',
-  consultationHours: 'Mon – Sat · 09:30 AM to 07:30 PM IST',
+  consultationHours: 'Mon – Sun · 09:30 AM to 07:30 PM IST',
+  paymentSettings: {
+    gpayUpiId: '9482146334@ptaxis',
+    gpayAccountName: 'Chitra Chandrabhanji Kadu',
+    gpayQrImage: '/assets/aistudio/WhatsApp_Image_2026-12-20_at_2.13.53_PM_b950e1c6.jpeg',
+    paytmUpiId: '9482146334@ptaxis',
+    paytmNumber: '9482146334',
+    paytmQrImage: '/assets/aistudio/WhatsApp_Image_2026-12-20_at_2.13.53_PM_b950e1c6.jpeg',
+    paypalEmail: '',
+    paypalMeUrl: '',
+    inrPerUsd: 84,
+    ownerNotificationEmail: 'enrichmyhealth@gmail.com',
+    fixedQrAmountINR: 1,
+  },
+  sectionVisibility: {
+    heroPlanner: true,
+    trustBar: true,
+    about: true,
+    modalities: true,
+    wellnessMatcher: true,
+    specializations: true,
+    consultationModes: true,
+    process: true,
+    packages: true,
+    clientStories: true,
+    faq: true,
+    contactInquiry: true,
+    floatingChat: true,
+  },
 };
 
-const STORAGE_KEY = 'enrich_my_health_content_v2';
+const STORAGE_KEY = 'enrich_my_health_content_v5';
+
+export function mergeWithDefaultContent(parsed: Partial<PracticeContent> | null | undefined): PracticeContent {
+  if (!parsed || typeof parsed !== 'object') return DEFAULT_PRACTICE_CONTENT;
+  return {
+    ...DEFAULT_PRACTICE_CONTENT,
+    ...parsed,
+    paymentSettings: {
+      ...DEFAULT_PRACTICE_CONTENT.paymentSettings,
+      ...(parsed.paymentSettings || {}),
+    },
+    sectionVisibility: {
+      ...DEFAULT_PRACTICE_CONTENT.sectionVisibility,
+      ...(parsed.sectionVisibility || {}),
+    },
+  };
+}
 
 export function loadPracticeContent(): PracticeContent {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PRACTICE_CONTENT;
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_PRACTICE_CONTENT, ...parsed };
+    return mergeWithDefaultContent(parsed);
   } catch {
     return DEFAULT_PRACTICE_CONTENT;
   }

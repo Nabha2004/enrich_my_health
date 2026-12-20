@@ -113,7 +113,7 @@ export const ChatConsultationDrawer: React.FC<ChatConsultationDrawerProps> = ({
       return {
         id: `reply-${Date.now()}`,
         sender: 'counselor',
-        text: `Yes, absolutely! You have full flexibility across all three formats—Live Chat, Voice-Only Audio Call, and HD Video Call. You can begin your session in Chat and switch to Audio or Video whenever you feel comfortable.`,
+        text: `Yes, absolutely! You have full flexibility across all three formats—Live Chat, Voice-Only Audio Call, and Video Call. You can begin your session in Chat and switch to Audio or Video whenever you feel comfortable.`,
         timestamp: now,
         actionButton: {
           label: 'Choose Format & Time Slot',

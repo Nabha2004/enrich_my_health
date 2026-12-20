@@ -1,0 +1,173 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'enrichmyhealth@gmail.com'
+          || request.auth.token.email == 'nabhabagwan32@gmail.com'
+        );
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidSlotLabel(slot) {
+      return slot in [
+        '10:00 AM IST',
+        '11:30 AM IST',
+        '02:30 PM IST',
+        '04:30 PM IST',
+        '06:00 PM IST',
+        '07:15 PM IST'
+      ];
+    }
+
+    function isValidBookedSlot(data, slotKey) {
+      return data.keys().hasAll(['slotKey', 'dateIso', 'timeSlot', 'status', 'bookingRef', 'bookedAt'])
+        && data.keys().hasOnly(['slotKey', 'dateIso', 'timeSlot', 'status', 'bookingRef', 'bookedAt'])
+        && data.slotKey is string && data.slotKey == slotKey && isValidId(data.slotKey) && data.slotKey.size() <= 40
+        && data.dateIso is string && data.dateIso.size() == 10 && data.dateIso.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.timeSlot is string && isValidSlotLabel(data.timeSlot)
+        && data.status is string && data.status == 'booked'
+        && data.bookingRef is string && data.bookingRef.size() <= 24 && data.bookingRef.matches('^EMH-[0-9]{6}$')
+        && data.bookedAt is timestamp;
+    }
+
+    function isValidBooking(data, bookingId) {
+      return data.keys().hasAll([
+          'bookingId', 'slotKey', 'packageId', 'packageName', 'duration',
+          'priceINR', 'amountUSD', 'medium', 'language', 'dateIso', 'dateLabel',
+          'timeSlot', 'clientName', 'clientEmail', 'clientPhone', 'concernSummary',
+          'paymentMethod', 'paymentReference', 'paymentStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'bookingId', 'slotKey', 'packageId', 'packageName', 'duration',
+          'priceINR', 'amountUSD', 'medium', 'language', 'dateIso', 'dateLabel',
+          'timeSlot', 'clientName', 'clientEmail', 'clientPhone', 'concernSummary',
+          'paymentMethod', 'paymentReference', 'paymentStatus', 'createdAt'
+        ])
+        && data.bookingId is string && data.bookingId == bookingId && data.bookingId.matches('^EMH-[0-9]{6}$')
+        && data.slotKey is string && isValidId(data.slotKey) && data.slotKey.size() <= 40
+        && data.packageId is string && data.packageId.size() >= 1 && data.packageId.size() <= 80
+        && data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 140
+        && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 40
+        && data.priceINR is string && data.priceINR.size() >= 1 && data.priceINR.size() <= 40
+        && data.amountUSD is string && data.amountUSD.size() <= 40
+        && data.medium is string && data.medium in ['Video Call', 'Audio Call', 'Live Chat']
+        && data.language is string && data.language in ['English', 'Hindi', 'Marathi']
+        && data.dateIso is string && data.dateIso.size() == 10 && data.dateIso.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 60
+        && data.timeSlot is string && isValidSlotLabel(data.timeSlot)
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120
+        && data.clientEmail is string && data.clientEmail.size() >= 5 && data.clientEmail.size() <= 254
+        && data.clientPhone is string && data.clientPhone.size() >= 7 && data.clientPhone.size() <= 40
+        && data.concernSummary is string && data.concernSummary.size() <= 1000
+        && data.paymentMethod is string && data.paymentMethod in ['Google Pay', 'Paytm', 'PayPal']
+        && data.paymentReference is string && data.paymentReference.size() <= 120
+        && data.paymentStatus is string && data.paymentStatus in ['Pending Verification', 'Verified', 'Cancelled']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['brandName', 'updatedAt', 'updatedBy'])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 120
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() <= 254;
+    }
+
+    // 1. Public, PII-free slot reservation locks (prevents double-booking across all visitors)
+    match /bookedSlots/{slotKey} {
+      allow get: if isValidId(slotKey) && (resource == null || existing().status == 'booked' || isAdmin());
+      allow list: if existing().status == 'booked' && existing().dateIso is string && existing().dateIso.size() == 10;
+
+      allow create: if isValidId(slotKey)
+        && isValidBookedSlot(incoming(), slotKey)
+        && incoming().bookedAt == request.time
+        && existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingRef));
+
+      allow update: if isAdmin()
+        && isValidId(slotKey)
+        && isValidBookedSlot(incoming(), slotKey)
+        && incoming().bookedAt == existing().bookedAt;
+
+      allow delete: if isAdmin() && isValidId(slotKey);
+    }
+
+    // 2. Private booking records containing PII (write-only for clients, read/manage strictly for admins)
+    match /bookings/{bookingId} {
+      allow get: if isAdmin() && isValidId(bookingId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(bookingId)
+        && isValidBooking(incoming(), bookingId)
+        && incoming().paymentStatus == 'Pending Verification'
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/bookedSlots/$(incoming().slotKey));
+
+      allow update: if isAdmin()
+        && isValidId(bookingId)
+        && isValidBooking(incoming(), bookingId)
+        && incoming().bookingId == existing().bookingId
+        && incoming().slotKey == existing().slotKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentReference']);
+
+      allow delete: if isAdmin() && isValidId(bookingId);
+    }
+
+    // 3. Globally shared website content document ('main') — readable by everyone, editable only by verified admins
+    match /siteContent/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidSiteContent(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.token.email;
+
+      allow update: if isAdmin()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidSiteContent(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.token.email;
+
+      allow delete: if isAdmin() && isValidId(docId) && docId == 'main';
+    }
+
+    // 4. Out-of-band admin allowlist (no client writes)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Calendar,
   Clock,
@@ -6,7 +6,6 @@ import {
   ArrowRight,
   ChevronDown,
   Check,
-  SlidersHorizontal,
   Video,
   Phone,
   MessageSquare,
@@ -26,26 +25,41 @@ import {
 } from './data/defaultContent';
 import {
   BookingModal,
-  BookedAppointment,
   ConsultationMedium,
-  TIME_SLOTS,
-  loadBookedAppointments,
 } from './components/BookingModal';
 import { ContentCustomizerDrawer } from './components/ContentCustomizerDrawer';
 import { ChatConsultationDrawer } from './components/ChatConsultationDrawer';
+import { AdminDashboard } from './components/AdminDashboard';
+import { fetchGlobalSiteContent } from './lib/firebase';
 
 export default function App() {
+  const [viewMode, setViewMode] = useState<'client' | 'admin'>('client');
   const [content, setContent] = useState<PracticeContent>(() => loadPracticeContent());
-  const [bookedSessions, setBookedSessions] = useState<BookedAppointment[]>(() =>
-    loadBookedAppointments()
-  );
+  const vis = content.sectionVisibility;
+
+  // Sync globally published website content from Firestore for every visitor
+  useEffect(() => {
+    let active = true;
+    fetchGlobalSiteContent()
+      .then((remote) => {
+        if (active && remote) {
+          setContent(remote);
+          savePracticeContent(remote);
+        }
+      })
+      .catch(() => {
+        // Fallback silently to cached/default content if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Mobile Menu State
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Hero Interactive Quick-Selector State
   const [heroMedium, setHeroMedium] = useState<ConsultationMedium>('Video Call');
-  const [heroSlot, setHeroSlot] = useState<string>(TIME_SLOTS[0].time);
 
   // Booking Modal State
   const [isBookingOpen, setIsBookingOpen] = useState(false);
@@ -74,15 +88,6 @@ export default function App() {
   // FAQ Accordion State
   const [openFaqId, setOpenFaqId] = useState<string>(content.faqs[0]?.id || 'faq-1');
 
-  // Confidential Inquiry Form State
-  const [inquiryName, setInquiryName] = useState('');
-  const [inquiryEmail, setInquiryEmail] = useState('');
-  const [inquiryPhone, setInquiryPhone] = useState('');
-  const [inquiryTopic, setInquiryTopic] = useState('Individual Counselling & CBT');
-  const [inquiryMessage, setInquiryMessage] = useState('');
-  const [inquiryError, setInquiryError] = useState('');
-  const [inquirySubmitted, setInquirySubmitted] = useState(false);
-
   // Image error fallback states
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
@@ -109,25 +114,6 @@ export default function App() {
     setContent(fresh);
   };
 
-  const handleInquirySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inquiryName.trim() || inquiryName.trim().length < 2) {
-      setInquiryError('Please enter your name.');
-      return;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(inquiryEmail.trim())) {
-      setInquiryError('Please enter a valid email address.');
-      return;
-    }
-    if (!inquiryMessage.trim() || inquiryMessage.trim().length < 10) {
-      setInquiryError('Please share a brief message or question (at least 10 characters).');
-      return;
-    }
-    setInquiryError('');
-    setInquirySubmitted(true);
-  };
-
   const activeMatcher =
     content.wellnessMatcher.find((m) => m.id === activeMatcherId) || content.wellnessMatcher[0];
 
@@ -135,6 +121,25 @@ export default function App() {
     specFilter === 'all'
       ? content.specializations
       : content.specializations.filter((s) => s.category === specFilter);
+
+  if (viewMode === 'admin') {
+    return (
+      <>
+        <AdminDashboard
+          content={content}
+          onExitAdmin={() => setViewMode('client')}
+          onOpenContentStudio={() => setIsCustomizerOpen(true)}
+        />
+        <ContentCustomizerDrawer
+          isOpen={isCustomizerOpen}
+          onClose={() => setIsCustomizerOpen(false)}
+          content={content}
+          onSave={handleSaveCustomContent}
+          onReset={handleResetCustomContent}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1E2621] flex flex-col">
@@ -199,8 +204,17 @@ export default function App() {
             </a>
           </nav>
 
-          {/* Zone 3: Primary Action + Mobile Menu Trigger */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Admin Switch + Primary Action + Mobile Menu Trigger */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode('admin')}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#1E2621] bg-white border border-[#E4DFD7] rounded-lg hover:border-[#2F5D46] hover:text-[#2F5D46] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#2F5D46]" />
+              <span>View as Admin</span>
+            </button>
+
             <button
               type="button"
               onClick={() => openBookingWith('individual-session', undefined, heroMedium)}
@@ -281,6 +295,17 @@ export default function App() {
               >
                 Schedule Session
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setViewMode('admin');
+                }}
+                className="w-full py-2 px-4 bg-white text-[#1E2621] text-xs font-medium rounded-lg border border-[#E4DFD7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2F5D46]" />
+                <span>View as Admin</span>
+              </button>
             </div>
           </div>
         )}
@@ -290,9 +315,9 @@ export default function App() {
         {/* 2. Hero Section (Interactive Video · Audio · Chat Consultation Hub) */}
         <section className="pt-8 pb-14 md:pt-14 md:pb-20 border-b border-[#E4DFD7]">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               {/* Left Column: Editorial Value Proposition */}
-              <div className="lg:col-span-7 flex flex-col justify-between py-1">
+              <div className="lg:col-span-7 flex flex-col py-1">
                 <div className="space-y-5 sm:space-y-6">
                   {/* Quiet unboxed metadata kicker */}
                   <div className="flex flex-wrap items-center gap-2 text-xs text-[#526056]">
@@ -304,14 +329,14 @@ export default function App() {
                   <h1
                     className="font-editorial font-semibold text-[#1E2621] tracking-tight leading-[1.08]"
                     style={{
-                      fontSize: 'clamp(2.25rem, 4.2vw, 3.75rem)',
+                      fontSize: 'clamp(1.85rem, 3.2vw, 2.9rem)',
                       textWrap: 'balance',
                     }}
                   >
                     {content.heroHeadline}
                   </h1>
 
-                  <p className="text-sm sm:text-base md:text-lg text-[#526056] leading-relaxed max-w-2xl">
+                  <p className="text-sm sm:text-[15px] text-[#526056] leading-relaxed max-w-2xl">
                     {content.heroSubheadline}
                   </p>
 
@@ -330,7 +355,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() =>
-                        openBookingWith('individual-session', undefined, heroMedium, heroSlot)
+                        openBookingWith('individual-session', undefined, heroMedium)
                       }
                       className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-[#2F5D46] text-white text-xs sm:text-sm font-medium rounded-xl hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 shadow-sm transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
                     >
@@ -344,26 +369,17 @@ export default function App() {
                       className="inline-flex items-center gap-2 px-5 py-3.5 bg-white text-[#1E2621] border border-[#E4DFD7] hover:border-[#2F5D46] text-xs sm:text-sm font-medium rounded-xl hover:bg-[#F3EFEA]/60 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <MessageSquare className="w-4 h-4 text-[#2F5D46]" />
-                      <span>Start Live Chat Consultation</span>
+                      <span>Help Chat</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Editorial Sanctuary Quote Box */}
-                <div className="mt-8 p-5 rounded-xl bg-[#F3EFEA]/80 border border-[#E4DFD7] transition-all duration-200 hover:border-[#2F5D46]/40">
-                  <p className="text-base font-editorial italic text-[#1E2621] leading-relaxed">
-                    “{content.heroQuote}”
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
-                    <span>— {content.counselorName}</span>
-                    <span>{content.locationAndMode}</span>
-                  </div>
-                </div>
               </div>
 
-              {/* Right Column: Interactive Quick Consultation Planner (Replaces removed wellness studio card) */}
+              {/* Right Column: Interactive Quick Consultation Planner */}
+              {vis.heroPlanner && (
               <div className="lg:col-span-5 flex flex-col">
-                <div className="flex-1 rounded-2xl bg-white border border-[#E4DFD7] p-5 sm:p-7 flex flex-col justify-between space-y-6 shadow-xs">
+                <div className="rounded-2xl bg-white border border-[#E4DFD7] p-5 sm:p-6 flex flex-col space-y-5 shadow-xs">
                   {/* Counselor Header Strip */}
                   <div className="flex items-center gap-4 pb-5 border-b border-[#E4DFD7]">
                     <img
@@ -373,9 +389,6 @@ export default function App() {
                       className="w-16 h-16 rounded-2xl object-cover object-top border border-[#2F5D46]/30 shrink-0"
                     />
                     <div>
-                      <p className="text-xs text-[#2F5D46] font-medium">
-                        Direct 1-on-1 Online Consultation
-                      </p>
                       <h2 className="text-xl font-editorial font-semibold text-[#1E2621]">
                         {content.counselorName}
                       </h2>
@@ -389,7 +402,7 @@ export default function App() {
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-[#1E2621]">
-                        1. Select Your Preferred Session Format
+                        Select Your Preferred Session Format
                       </span>
                       <span className="text-[#526056]">Flexible Switching</span>
                     </div>
@@ -426,48 +439,16 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Step B: Quick Pick Next Available Slot */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#1E2621]">
-                        2. Pick an Upcoming Slot (Tomorrow)
-                      </span>
-                      <span className="font-tabular text-[#2F5D46]">IST Timezone</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {TIME_SLOTS.slice(0, 4).map((slot) => {
-                        const active = heroSlot === slot.time;
-                        return (
-                          <button
-                            key={slot.time}
-                            type="button"
-                            onClick={() => setHeroSlot(slot.time)}
-                            className={`py-2.5 px-3 rounded-xl border text-left transition-all duration-150 cursor-pointer flex items-center justify-between ${
-                              active
-                                ? 'bg-[#2F5D46]/10 border-[#2F5D46] text-[#1E2621] font-semibold -translate-y-0.5'
-                                : 'bg-[#FAF8F5] border-[#E4DFD7] text-[#526056] hover:text-[#1E2621] hover:border-[#2F5D46]/50 hover:-translate-y-0.5'
-                            }`}
-                          >
-                            <span className="text-xs font-tabular">{slot.time}</span>
-                            <span className="text-[11px] text-[#526056]">{slot.period}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Step C: Instant Action Buttons */}
+                  {/* Instant Action Buttons */}
                   <div className="pt-2 space-y-2.5">
                     <button
                       type="button"
                       onClick={() =>
-                        openBookingWith('individual-session', undefined, heroMedium, heroSlot)
+                        openBookingWith('individual-session', undefined, heroMedium)
                       }
                       className="w-full py-3 px-4 bg-[#2F5D46] text-white text-xs sm:text-sm font-medium rounded-xl hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      <span>
-                        Book {heroMedium} at {heroSlot}
-                      </span>
+                      <span>Book {heroMedium}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
 
@@ -484,10 +465,23 @@ export default function App() {
                   </div>
                 </div>
               </div>
+              )}
+            </div>
+
+            {/* Full-Width Editorial Sanctuary Quote Box */}
+            <div className="mt-8 sm:mt-10 p-5 sm:p-6 rounded-2xl bg-[#F3EFEA]/80 border border-[#E4DFD7] transition-all duration-200 hover:border-[#2F5D46]/40">
+              <p className="text-base sm:text-lg font-editorial italic text-[#1E2621] leading-relaxed">
+                “{content.heroQuote}”
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
+                <span>— {content.counselorName}</span>
+                <span>{content.locationAndMode}</span>
+              </div>
             </div>
 
             {/* Full-Width 4-Column Practice Credentials & Booking Bar Below Hero Split */}
-            <div className="mt-12 pt-8 border-t border-[#E4DFD7] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {vis.trustBar && (
+            <div className="mt-8 pt-8 border-t border-[#E4DFD7] grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="p-5 rounded-xl bg-[#F3EFEA]/60 border border-[#E4DFD7] transition-all duration-200 hover:-translate-y-1 hover:shadow-xs hover:border-[#2F5D46]/40">
                 <p className="text-xs text-[#526056]">Academic & Clinical Training</p>
                 <p className="text-lg font-editorial font-semibold text-[#1E2621] mt-1">
@@ -501,7 +495,7 @@ export default function App() {
               <div className="p-5 rounded-xl bg-[#F3EFEA]/60 border border-[#E4DFD7] transition-all duration-200 hover:-translate-y-1 hover:shadow-xs hover:border-[#2F5D46]/40">
                 <p className="text-xs text-[#526056]">3 Flexible Session Modes</p>
                 <p className="text-lg font-editorial font-semibold text-[#1E2621] mt-1">
-                  HD Video · Voice Audio · Live Chat
+                  Video · Voice Audio · Live Chat
                 </p>
                 <p className="text-xs text-[#526056] mt-1">
                   Choose the comfort level that suits you best
@@ -517,28 +511,13 @@ export default function App() {
                   {content.clientSatisfaction} across individual & holistic programs
                 </p>
               </div>
-
-              <div className="p-5 rounded-xl bg-white border border-[#E4DFD7] flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 hover:shadow-xs hover:border-[#2F5D46]/50">
-                <div>
-                  <p className="text-xs text-[#526056]">Live Website Material Editor</p>
-                  <p className="text-sm font-medium text-[#1E2621] mt-1">
-                    Customize bio, fees, & copy live anytime
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsCustomizerOpen(true)}
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#2F5D46] hover:underline underline-offset-4 cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>Open Website Content Studio</span>
-                </button>
-              </div>
             </div>
+            )}
           </div>
         </section>
 
         {/* 3. Interactive Self-Reflection & Therapy Matcher Section */}
+        {vis.wellnessMatcher && (
         <section
           id="wellness-check"
           className="py-16 md:py-24 bg-[#F3EFEA]/60 border-b border-[#E4DFD7]"
@@ -670,14 +649,16 @@ export default function App() {
             </div>
           </div>
         </section>
+        )}
 
         {/* 4. About Ms. Chitra Kadu & Integrative Philosophy Section (Using Real Profile Photo) */}
+        {vis.about && (
         <section id="about" className="py-16 md:py-24 border-b border-[#E4DFD7]">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
               {/* Left Column: Real Portrait of Ms. Chitra Kadu & Credentials Card */}
-              <div className="lg:col-span-5 flex flex-col justify-between space-y-6">
-                <div className="group relative rounded-2xl overflow-hidden border border-[#E4DFD7] bg-[#F3EFEA] aspect-[3/4] shadow-xs">
+              <div className="lg:col-span-4 flex flex-col space-y-5">
+                <div className="group relative rounded-2xl overflow-hidden border border-[#E4DFD7] bg-[#F3EFEA] aspect-[4/5] max-w-[290px] w-full mx-auto lg:mx-0 shadow-xs">
                   {!imgErrors.portrait ? (
                     <img
                       src={IMAGES.chitraPortrait}
@@ -694,14 +675,14 @@ export default function App() {
                       <p className="text-xs text-[#526056] mt-1">{content.credentialsSummary}</p>
                     </div>
                   )}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-6 text-white">
-                    <p className="text-xs text-white/85">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 text-white">
+                    <p className="text-[11px] text-white/85 leading-snug">
                       Founder & Lead Counseling Psychologist · {content.brandName}
                     </p>
-                    <h3 className="text-2xl font-editorial font-semibold mt-0.5">
+                    <h3 className="text-lg font-editorial font-semibold mt-0.5">
                       {content.counselorName}
                     </h3>
-                    <p className="text-xs text-white/90 mt-1">{content.languagesSpoken}</p>
+                    <p className="text-[11px] text-white/90 mt-0.5">{content.languagesSpoken}</p>
                   </div>
                 </div>
 
@@ -722,7 +703,7 @@ export default function App() {
               </div>
 
               {/* Right Column: Editorial Bio & 4 Numbered Therapeutic Pillars */}
-              <div className="lg:col-span-7 flex flex-col justify-between space-y-8">
+              <div className="lg:col-span-8 flex flex-col space-y-8">
                 <div className="space-y-5">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-[#526056]">
                     <span className="font-medium text-[#2F5D46]">Meet Your Psychologist</span>
@@ -737,20 +718,74 @@ export default function App() {
                     {content.aboutHeading}
                   </h2>
 
-                  <p className="text-base md:text-lg font-medium text-[#1E2621] leading-relaxed">
+                  <p className="text-sm font-medium text-[#1E2621] leading-relaxed whitespace-pre-line">
                     {content.aboutLead}
                   </p>
 
-                  <p className="text-sm md:text-base text-[#526056] leading-relaxed">
-                    {content.aboutBioParagraph1}
-                  </p>
+                  {content.aboutBioParagraph1 && (
+                    <div className="space-y-3 pt-1">
+                      {content.aboutBioParagraph1
+                        .split(/\n\s*\n/)
+                        .map((block) => block.trim())
+                        .filter(Boolean)
+                        .map((block, idx) => {
+                          const isQuote =
+                            (block.startsWith('"') && block.endsWith('"')) ||
+                            (block.startsWith('“') && block.endsWith('”'));
+                          const isWelcomeHeader =
+                            idx === 0 && block.toLowerCase().startsWith('welcome!');
+                          if (isQuote) {
+                            return (
+                              <p
+                                key={idx}
+                                className="pl-3.5 border-l-2 border-[#2F5D46]/40 text-sm italic text-[#1E2621] leading-relaxed whitespace-pre-line"
+                              >
+                                {block}
+                              </p>
+                            );
+                          }
+                          if (isWelcomeHeader) {
+                            return (
+                              <p
+                                key={idx}
+                                className="text-sm font-semibold text-[#1E2621] leading-relaxed whitespace-pre-line"
+                              >
+                                {block}
+                              </p>
+                            );
+                          }
+                          return (
+                            <p
+                              key={idx}
+                              className="text-sm text-[#526056] leading-relaxed whitespace-pre-line"
+                            >
+                              {block}
+                            </p>
+                          );
+                        })}
+                    </div>
+                  )}
 
-                  <p className="text-sm md:text-base text-[#526056] leading-relaxed">
-                    {content.aboutBioParagraph2}
-                  </p>
+                  {content.aboutBioParagraph2 && (
+                    <div className="space-y-3">
+                      {content.aboutBioParagraph2
+                        .split(/\n\s*\n/)
+                        .map((block) => block.trim())
+                        .filter(Boolean)
+                        .map((block, idx) => (
+                          <p
+                            key={idx}
+                            className="text-sm text-[#526056] leading-relaxed whitespace-pre-line"
+                          >
+                            {block}
+                          </p>
+                        ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* 4 Numbered Therapeutic Modalities */}
+                {vis.modalities && (
                 <div className="space-y-4 pt-4 border-t border-[#E4DFD7]">
                   <p className="text-xs font-semibold text-[#1E2621]">
                     Core Evidence-Based & Integrative Modalities Practiced
@@ -760,21 +795,12 @@ export default function App() {
                     {content.therapeuticModalities.map((mod) => (
                       <div
                         key={mod.index}
-                        onClick={() =>
-                          openBookingWith(
-                            'individual-session',
-                            `Interested in ${mod.name} with ${content.counselorName}`
-                          )
-                        }
-                        className="p-5 rounded-xl bg-white border border-[#E4DFD7] space-y-2 transition-all duration-200 hover:-translate-y-1 hover:shadow-sm hover:border-[#2F5D46]/60 cursor-pointer group"
+                        className="p-5 rounded-xl bg-white border border-[#E4DFD7] space-y-2"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-tabular font-semibold text-[#2F5D46]">
-                            {mod.index}
-                          </span>
-                          <ArrowRight className="w-3.5 h-3.5 text-[#526056] opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                        </div>
-                        <h3 className="text-lg font-editorial font-semibold text-[#1E2621] group-hover:text-[#2F5D46] transition-colors">
+                        <span className="block text-xs font-tabular font-semibold text-[#2F5D46]">
+                          {mod.index}
+                        </span>
+                        <h3 className="text-lg font-editorial font-semibold text-[#1E2621]">
                           {mod.name}
                         </h3>
                         <p className="text-xs md:text-sm text-[#526056] leading-relaxed">
@@ -784,12 +810,15 @@ export default function App() {
                     ))}
                   </div>
                 </div>
+                )}
               </div>
             </div>
           </div>
         </section>
+        )}
 
         {/* 5. Asymmetric Bento-Grid of Counselling Specializations (Completely Responsive, Fixed Button Layout) */}
+        {vis.specializations && (
         <section
           id="specializations"
           className="py-16 md:py-24 bg-[#F3EFEA]/40 border-b border-[#E4DFD7]"
@@ -950,11 +979,14 @@ export default function App() {
             </div>
           </div>
         </section>
+        )}
 
         {/* 6. How Online Counselling Works (Video · Audio · Chat) + Consultation Packages Section */}
+        {(vis.consultationModes || vis.packages) && (
         <section id="packages" className="py-16 md:py-24 border-b border-[#E4DFD7]">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-20">
             {/* Part A: 3 Interactive Ways to Connect (Video, Audio, Chat) */}
+            {vis.consultationModes && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-7 space-y-6">
                 <p className="text-xs text-[#526056]">
@@ -973,7 +1005,7 @@ export default function App() {
                       {
                         mode: 'Video Call' as const,
                         icon: Video,
-                        title: '01. HD Video Session',
+                        title: '01. Video Session',
                         tag: 'Face-to-Face Connection',
                         desc: 'Ideal for deeper therapeutic presence, non-verbal warmth, and guided breathwork from your quiet room.',
                         actionLabel: 'Book Video Session',
@@ -1065,8 +1097,10 @@ export default function App() {
                 </div>
               </div>
             </div>
+            )}
 
             {/* Part B: Transparent Session Packages */}
+            {vis.packages && (
             <div className="space-y-8">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
@@ -1089,18 +1123,11 @@ export default function App() {
                 {content.sessionPackages.map((pkg) => (
                   <div
                     key={pkg.id}
-                    className={`rounded-2xl p-6 sm:p-8 flex flex-col justify-between border transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${
-                      pkg.recommended
-                        ? 'bg-[#F3EFEA] border-[#2F5D46]'
-                        : 'bg-white border-[#E4DFD7] hover:border-[#2F5D46]/60'
-                    }`}
+                    className="rounded-2xl p-6 sm:p-8 flex flex-col justify-between border bg-white border-[#E4DFD7] hover:border-[#2F5D46]/60 transition-all duration-200 hover:-translate-y-1 hover:shadow-md"
                   >
                     <div className="space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
                         <span>{pkg.subtitle}</span>
-                        {pkg.recommended && (
-                          <span className="font-semibold text-[#2F5D46]">Most Chosen</span>
-                        )}
                       </div>
 
                       <h3 className="text-2xl font-editorial font-semibold text-[#1E2621]">
@@ -1120,28 +1147,25 @@ export default function App() {
                         {pkg.description}
                       </p>
 
-                      <div className="pt-3 border-t border-[#E4DFD7] space-y-2">
-                        <p className="text-xs font-semibold text-[#1E2621]">What’s Included:</p>
-                        <ul className="space-y-2 text-xs text-[#526056]">
-                          {pkg.includes.map((inc, i) => (
-                            <li key={i} className="flex items-start gap-2">
-                              <Check className="w-3.5 h-3.5 text-[#2F5D46] shrink-0 mt-0.5" />
-                              <span>{inc}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                      {pkg.includes.length > 0 && (
+                        <div className="pt-3 border-t border-[#E4DFD7]">
+                          <ul className="space-y-2 text-xs text-[#526056]">
+                            {pkg.includes.map((inc, i) => (
+                              <li key={i} className="flex items-start gap-2">
+                                <Check className="w-3.5 h-3.5 text-[#2F5D46] shrink-0 mt-0.5" />
+                                <span>{inc}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-8 pt-4 space-y-2">
                       <button
                         type="button"
                         onClick={() => openBookingWith(pkg.id)}
-                        className={`w-full py-3 px-4 rounded-xl text-xs font-medium transition-all duration-150 cursor-pointer ${
-                          pkg.recommended
-                            ? 'bg-[#2F5D46] text-white hover:bg-[#244836]'
-                            : 'bg-[#1E2621] text-white hover:bg-[#2F5D46]'
-                        }`}
+                        className="w-full py-3 px-4 rounded-xl text-xs font-medium transition-all duration-150 cursor-pointer bg-[#1E2621] text-white hover:bg-[#2F5D46]"
                       >
                         Schedule {pkg.name}
                       </button>
@@ -1149,55 +1173,14 @@ export default function App() {
                   </div>
                 ))}
               </div>
-
-              {/* Saved User Bookings Banner */}
-              {bookedSessions.length > 0 && (
-                <div className="p-5 sm:p-6 rounded-2xl bg-[#2F5D46]/8 border border-[#2F5D46]/30 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-semibold text-[#2F5D46]">
-                        Your Reserved Consultations on {content.brandName}
-                      </p>
-                      <p className="text-xs text-[#526056]">
-                        Saved locally on your device for quick reference
-                      </p>
-                    </div>
-                    <span className="text-xs font-tabular text-[#1E2621] font-medium">
-                      {bookedSessions.length}{' '}
-                      {bookedSessions.length === 1 ? 'Session' : 'Sessions'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {bookedSessions.map((b) => (
-                      <div
-                        key={b.id}
-                        className="p-4 rounded-xl bg-white border border-[#E4DFD7] flex flex-wrap items-center justify-between gap-4"
-                      >
-                        <div>
-                          <p className="text-xs font-tabular text-[#2F5D46] font-medium">
-                            Ref: {b.id} · {b.medium} ({b.language})
-                          </p>
-                          <p className="text-sm font-semibold text-[#1E2621] mt-0.5">
-                            {b.packageName}
-                          </p>
-                          <p className="text-xs font-tabular text-[#526056] mt-0.5">
-                            {b.dateLabel} at {b.timeSlot} · Client: {b.clientName}
-                          </p>
-                        </div>
-                        <span className="text-sm font-tabular font-semibold text-[#1E2621] shrink-0">
-                          {b.priceINR}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
+            )}
           </div>
         </section>
+        )}
 
         {/* 7. Proof of Impact / Client Stories Section */}
+        {vis.clientStories && (
         <section id="stories" className="py-16 md:py-24 bg-[#F3EFEA]/50 border-b border-[#E4DFD7]">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
             <div className="max-w-2xl">
@@ -1250,193 +1233,56 @@ export default function App() {
             </div>
           </div>
         </section>
+        )}
 
-        {/* 8. FAQ & Confidential Inquiry Section */}
+        {/* 8. FAQ Section */}
+        {vis.faq && (
         <section id="faq" className="py-16 md:py-24 border-b border-[#E4DFD7]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-              {/* Left 7 Cols: Interactive FAQ Accordion */}
-              <div className="lg:col-span-7 space-y-6">
-                <div>
-                  <p className="text-xs text-[#526056]">Common Questions Answered</p>
-                  <h2
-                    className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
-                    style={{ textWrap: 'balance' }}
-                  >
-                    Everything you need to know before your first consultation.
-                  </h2>
-                </div>
-
-                <div className="divide-y divide-[#E4DFD7] border-t border-b border-[#E4DFD7]">
-                  {content.faqs.map((faq) => {
-                    const isOpen = openFaqId === faq.id;
-                    return (
-                      <div key={faq.id} className="py-4">
-                        <button
-                          type="button"
-                          onClick={() => setOpenFaqId(isOpen ? '' : faq.id)}
-                          className="w-full flex items-center justify-between gap-4 text-left py-1 group cursor-pointer"
-                          aria-expanded={isOpen}
-                        >
-                          <span className="text-base md:text-lg font-editorial font-semibold text-[#1E2621] group-hover:text-[#2F5D46] transition-colors">
-                            {faq.question}
-                          </span>
-                          <ChevronDown
-                            className={`w-4 h-4 text-[#526056] shrink-0 transition-transform duration-150 ${
-                              isOpen ? 'rotate-180 text-[#2F5D46]' : ''
-                            }`}
-                          />
-                        </button>
-                        {isOpen && (
-                          <p className="text-sm text-[#526056] leading-relaxed mt-2.5 pr-4">
-                            {faq.answer}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+          <div className="max-w-4xl mx-auto px-4 sm:px-6">
+            <div className="space-y-6">
+              <div>
+                <p className="text-xs text-[#526056]">Common Questions Answered</p>
+                <h2
+                  className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Everything you need to know before your first consultation.
+                </h2>
               </div>
 
-              {/* Right 5 Cols: Validated Confidential Inquiry / Lead Capture Form */}
-              <div className="lg:col-span-5">
-                <div className="p-6 sm:p-8 rounded-2xl bg-[#F3EFEA] border border-[#E4DFD7] space-y-5">
-                  <div>
-                    <p className="text-xs text-[#526056]">Direct & Confidential Message</p>
-                    <h3 className="text-2xl font-editorial font-semibold text-[#1E2621] mt-1">
-                      Ask Ms. Chitra Kadu a Question
-                    </h3>
-                    <p className="text-xs text-[#526056] mt-1 leading-relaxed">
-                      Not sure whether to start with Video, Audio, or Chat? Send a confidential note or open our Live Chat Desk.
-                    </p>
-                  </div>
-
-                  {inquirySubmitted ? (
-                    <div className="p-6 rounded-xl bg-white border border-[#2F5D46]/30 text-center space-y-3">
-                      <div className="w-10 h-10 rounded-full bg-[#2F5D46] text-white flex items-center justify-center mx-auto">
-                        <Check className="w-5 h-5" />
-                      </div>
-                      <h4 className="text-xl font-editorial font-semibold text-[#1E2621]">
-                        Thank you, {inquiryName}.
-                      </h4>
-                      <p className="text-xs text-[#526056] leading-relaxed">
-                        Your confidential inquiry regarding{' '}
-                        <strong className="text-[#1E2621]">{inquiryTopic}</strong> has been received.{' '}
-                        {content.counselorName}’s desk at {content.brandName} will reach out to you at{' '}
-                        <span className="text-[#1E2621] font-medium">{inquiryEmail}</span> shortly.
-                      </p>
+              <div className="divide-y divide-[#E4DFD7] border-t border-b border-[#E4DFD7]">
+                {content.faqs.map((faq) => {
+                  const isOpen = openFaqId === faq.id;
+                  return (
+                    <div key={faq.id} className="py-4">
                       <button
                         type="button"
-                        onClick={() => {
-                          setInquirySubmitted(false);
-                          setInquiryMessage('');
-                        }}
-                        className="text-xs font-medium text-[#2F5D46] underline underline-offset-4 cursor-pointer"
+                        onClick={() => setOpenFaqId(isOpen ? '' : faq.id)}
+                        className="w-full flex items-center justify-between gap-4 text-left py-1 group cursor-pointer"
+                        aria-expanded={isOpen}
                       >
-                        Send another message
+                        <span className="text-base md:text-lg font-editorial font-semibold text-[#1E2621] group-hover:text-[#2F5D46] transition-colors">
+                          {faq.question}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#526056] shrink-0 transition-transform duration-150 ${
+                            isOpen ? 'rotate-180 text-[#2F5D46]' : ''
+                          }`}
+                        />
                       </button>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleInquirySubmit} className="space-y-4">
-                      {inquiryError && (
-                        <div className="p-3 rounded-lg bg-[#9E3B33]/10 border border-[#9E3B33]/30 text-xs text-[#9E3B33] font-medium">
-                          {inquiryError}
-                        </div>
+                      {isOpen && (
+                        <p className="text-sm text-[#526056] leading-relaxed mt-2.5 pr-4">
+                          {faq.answer}
+                        </p>
                       )}
-
-                      <div>
-                        <label className="block text-xs font-medium text-[#1E2621] mb-1">
-                          Your Name *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={inquiryName}
-                          onChange={(e) => setInquiryName(e.target.value)}
-                          placeholder="Enter your name"
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-medium text-[#1E2621] mb-1">
-                            Email Address *
-                          </label>
-                          <input
-                            type="email"
-                            required
-                            value={inquiryEmail}
-                            onChange={(e) => setInquiryEmail(e.target.value)}
-                            placeholder="you@example.com"
-                            className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#1E2621] mb-1">
-                            Phone (Optional)
-                          </label>
-                          <input
-                            type="tel"
-                            value={inquiryPhone}
-                            onChange={(e) => setInquiryPhone(e.target.value)}
-                            placeholder="+91 98765 43210"
-                            className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm font-tabular text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-[#1E2621] mb-1">
-                          Area of Support
-                        </label>
-                        <select
-                          value={inquiryTopic}
-                          onChange={(e) => setInquiryTopic(e.target.value)}
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
-                        >
-                          <option value="Individual Counselling & CBT">
-                            Individual Counselling & CBT
-                          </option>
-                          <option value="Anxiety, Stress & Sleep Restoration">
-                            Anxiety, Stress & Sleep Restoration
-                          </option>
-                          <option value="Relationship & Interpersonal Therapy">
-                            Relationship & Interpersonal Therapy
-                          </option>
-                          <option value="Holistic Mind-Body & Yoga Wellness">
-                            Holistic Mind-Body & Yoga Wellness
-                          </option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-[#1E2621] mb-1">
-                          Your Confidential Question or Note *
-                        </label>
-                        <textarea
-                          rows={3}
-                          required
-                          value={inquiryMessage}
-                          onChange={(e) => setInquiryMessage(e.target.value)}
-                          placeholder="How can Ms. Chitra Kadu support you?"
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="w-full py-3 px-5 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 cursor-pointer"
-                      >
-                        Send Confidential Inquiry
-                      </button>
-                    </form>
-                  )}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
         </section>
+        )}
       </main>
 
       {/* 9. Quiet Sanctuary Footer with Enrich My Health Logo */}
@@ -1494,7 +1340,7 @@ export default function App() {
                     onClick={() => setIsChatOpen(true)}
                     className="text-[#2F5D46] font-medium hover:underline underline-offset-4 cursor-pointer"
                   >
-                    Open Live Chat Consultation
+                    Help Chat
                   </button>
                 </li>
                 <li>
@@ -1532,27 +1378,26 @@ export default function App() {
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#526056]">
-            <p>
+          <div className="pt-6 w-full text-center text-xs text-[#526056]">
+            <p className="w-full">
               © {new Date().getFullYear()} {content.brandName} ({content.counselorName}). All rights reserved.
-            </p>
-            <p>
-              Confidential Online Counselling · Not an emergency crisis line (For acute crisis in India, call Tele-MANAS at 14416)
             </p>
           </div>
         </div>
       </footer>
 
       {/* Floating Interactive Chat Trigger Button (Bottom Right) */}
+      {vis.floatingChat && (
       <button
         type="button"
         onClick={() => setIsChatOpen(true)}
         className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#2F5D46] text-white text-xs font-medium shadow-lg hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 cursor-pointer"
-        aria-label="Open Live Chat Consultation"
+        aria-label="Open Help Chat"
       >
         <MessageSquare className="w-4 h-4" />
-        <span>Live Chat Consultation</span>
+        <span>Help Chat</span>
       </button>
+      )}
 
       {/* Specialization Detail Modal */}
       {selectedSpecDetail && (
@@ -1634,9 +1479,6 @@ export default function App() {
         initialMedium={bookingMedium}
         initialTimeSlot={bookingTimeSlot}
         initialConcernText={bookingConcernText}
-        onBookingComplete={(newBooking) => {
-          setBookedSessions((prev) => [newBooking, ...prev]);
-        }}
         onOpenLiveChat={() => setIsChatOpen(true)}
       />
 

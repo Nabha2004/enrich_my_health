@@ -9,8 +9,24 @@ import {
   ArrowLeft,
   ShieldCheck,
   Download,
+  Mail,
+  Loader2,
 } from 'lucide-react';
 import { PracticeContent, SessionPackage } from '../data/defaultContent';
+import { PaymentCheckoutStep, PaymentMethod } from './PaymentCheckoutStep';
+import {
+  PhoneInputWithCountry,
+  formatFullPhoneNumber,
+} from './PhoneInputWithCountry';
+import { downloadConsultationPassPdf } from '../utils/generatePassPdf';
+import {
+  CalendarPicker,
+  getFirstSelectableDate,
+} from './CalendarPicker';
+import {
+  subscribeToBookedSlotsForDate,
+  createAtomicBooking,
+} from '../lib/firebase';
 
 export type ConsultationMedium = 'Video Call' | 'Audio Call' | 'Live Chat';
 
@@ -22,12 +38,17 @@ export interface BookedAppointment {
   priceINR: string;
   medium: ConsultationMedium;
   language: 'English' | 'Hindi' | 'Marathi';
+  dateIso?: string;
   dateLabel: string;
   timeSlot: string;
   clientName: string;
   clientEmail: string;
   clientPhone: string;
   concernSummary: string;
+  paymentMethod?: PaymentMethod;
+  paymentReference?: string;
+  paymentStatus?: 'Pending Verification' | 'Payment Unverified' | 'Verified' | 'Payment Verified' | 'Cancelled';
+  amountUSD?: string;
   createdAt: string;
 }
 
@@ -75,33 +96,6 @@ export const TIME_SLOTS = [
   { time: '07:15 PM IST', period: 'Evening' },
 ];
 
-function getUpcomingDays(): {
-  iso: string;
-  dayName: string;
-  dateNum: string;
-  monthShort: string;
-  fullLabel: string;
-}[] {
-  const days = [];
-  const base = new Date();
-  for (let i = 1; i <= 7; i++) {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
-    if (d.getDay() === 0) continue;
-    const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-    const monthShort = d.toLocaleDateString('en-US', { month: 'short' });
-    const dateNum = String(d.getDate()).padStart(2, '0');
-    days.push({
-      iso: d.toISOString().split('T')[0],
-      dayName,
-      dateNum,
-      monthShort,
-      fullLabel: `${dayName}, ${dateNum} ${monthShort}`,
-    });
-  }
-  return days.slice(0, 6);
-}
-
 export const BookingModal: React.FC<BookingModalProps> = ({
   isOpen,
   onClose,
@@ -113,25 +107,38 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   onBookingComplete,
   onOpenLiveChat,
 }) => {
-  const upcomingDays = getUpcomingDays();
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const defaultFirstDate = getFirstSelectableDate();
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedPackageId, setSelectedPackageId] = useState<string>(
-    initialPackageId || content.sessionPackages[1]?.id || 'individual-session'
+    initialPackageId || content.sessionPackages[0]?.id || 'individual-session'
   );
   const [medium, setMedium] = useState<ConsultationMedium>(initialMedium || 'Video Call');
   const [language, setLanguage] = useState<'English' | 'Hindi' | 'Marathi'>('English');
-  const [selectedDate, setSelectedDate] = useState<string>(
-    upcomingDays[0]?.fullLabel || 'Tomorrow'
-  );
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(defaultFirstDate.iso);
+  const [selectedDate, setSelectedDate] = useState<string>(defaultFirstDate.fullLabel);
   const [selectedTime, setSelectedTime] = useState<string>(
-    initialTimeSlot || TIME_SLOTS[1].time
+    initialTimeSlot || TIME_SLOTS[0].time
   );
+  const [bookedSlotsForDate, setBookedSlotsForDate] = useState<string[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotNotice, setSlotNotice] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
+  const [clientCountryCode, setClientCountryCode] = useState('IN');
   const [clientPhone, setClientPhone] = useState('');
   const [concernSummary, setConcernSummary] = useState(initialConcernText || '');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{
+    state: 'idle' | 'sent' | 'not_configured' | 'failed';
+    ownerEmail: string;
+  }>({
+    state: 'idle',
+    ownerEmail: content.paymentSettings.ownerNotificationEmail || 'enrichmyhealth@gmail.com',
+  });
   const [confirmedBooking, setConfirmedBooking] = useState<BookedAppointment | null>(null);
+  const [showPendingPopup, setShowPendingPopup] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -149,8 +156,35 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         setConcernSummary(initialConcernText);
       }
       setErrorMsg('');
+      setSlotNotice('');
+      setShowPendingPopup(false);
     }
   }, [isOpen, initialPackageId, initialMedium, initialTimeSlot, initialConcernText]);
+
+  // Real-time Firestore listener for booked slots on the chosen calendar date
+  useEffect(() => {
+    if (!isOpen || !selectedDateIso) return;
+    setLoadingSlots(true);
+    const unsubscribe = subscribeToBookedSlotsForDate(
+      selectedDateIso,
+      (slots) => {
+        setBookedSlotsForDate(slots);
+        setLoadingSlots(false);
+      },
+      () => {
+        setLoadingSlots(false);
+      }
+    );
+    return unsubscribe;
+  }, [isOpen, selectedDateIso]);
+
+  // Automatically deselect if the user's selected slot gets reserved in real time
+  useEffect(() => {
+    if (selectedTime && bookedSlotsForDate.includes(selectedTime)) {
+      const nextOpen = TIME_SLOTS.find((s) => !bookedSlotsForDate.includes(s.time));
+      setSelectedTime(nextOpen ? nextOpen.time : '');
+    }
+  }, [bookedSlotsForDate, selectedTime]);
 
   if (!isOpen) return null;
 
@@ -158,7 +192,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     content.sessionPackages.find((p) => p.id === selectedPackageId) ||
     content.sessionPackages[0];
 
-  const handleConfirmBooking = (e: React.FormEvent) => {
+  const handleProceedToPayment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientName.trim() || clientName.trim().length < 2) {
       setErrorMsg('Please enter your name (or preferred first name).');
@@ -169,27 +203,80 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setErrorMsg('Please enter a valid email address to receive your private session link.');
       return;
     }
-    if (!clientPhone.trim() || clientPhone.trim().length < 8) {
-      setErrorMsg('Please enter a valid phone / WhatsApp number for session reminders.');
+    const digitsOnly = clientPhone.replace(/\D/g, '');
+    if (digitsOnly.length < 7 || digitsOnly.length > 15) {
+      setErrorMsg('Please select your country code and enter a valid phone / WhatsApp number.');
       return;
     }
 
     setErrorMsg('');
-    const newBooking: BookedAppointment = {
-      id: `EMH-${Math.floor(100000 + Math.random() * 900000)}`,
+    setStep(4);
+  };
+
+  const handleCompletePayment = async (paymentDetails: {
+    paymentMethod: PaymentMethod;
+    paymentReference: string;
+    amountUSD: string;
+    amountChargedINR: string;
+  }) => {
+    const bookingId = `EMH-${Math.floor(100000 + Math.random() * 900000)}`;
+    const resolvedPriceINR = paymentDetails.amountChargedINR || selectedPackage.priceINR;
+    const formattedPhone = formatFullPhoneNumber(clientCountryCode, clientPhone);
+    const cleanConcern =
+      concernSummary.trim() || 'General mental wellness & 1-on-1 counselling consultation.';
+
+    setIsSendingEmail(true);
+    setSlotNotice('');
+
+    // Atomically lock the slot & store booking record in Firestore (prevents double-booking!)
+    const dbResult = await createAtomicBooking({
+      bookingId,
       packageId: selectedPackage.id,
       packageName: selectedPackage.name,
       duration: selectedPackage.duration,
-      priceINR: selectedPackage.priceINR,
+      priceINR: resolvedPriceINR,
+      amountUSD: paymentDetails.amountUSD,
       medium,
       language,
+      dateIso: selectedDateIso,
       dateLabel: selectedDate,
       timeSlot: selectedTime,
       clientName: clientName.trim(),
       clientEmail: clientEmail.trim(),
-      clientPhone: clientPhone.trim(),
-      concernSummary:
-        concernSummary.trim() || 'General mental wellness & 1-on-1 counselling consultation.',
+      clientPhone: formattedPhone,
+      concernSummary: cleanConcern,
+      paymentMethod: paymentDetails.paymentMethod,
+      paymentReference: paymentDetails.paymentReference,
+    });
+
+    if (!dbResult.ok) {
+      setIsSendingEmail(false);
+      setSlotNotice(dbResult.message);
+      if (dbResult.reason === 'already_booked') {
+        setStep(2);
+      }
+      return;
+    }
+
+    const newBooking: BookedAppointment = {
+      id: bookingId,
+      packageId: selectedPackage.id,
+      packageName: selectedPackage.name,
+      duration: selectedPackage.duration,
+      priceINR: resolvedPriceINR,
+      medium,
+      language,
+      dateIso: selectedDateIso,
+      dateLabel: selectedDate,
+      timeSlot: selectedTime,
+      clientName: clientName.trim(),
+      clientEmail: clientEmail.trim(),
+      clientPhone: formattedPhone,
+      concernSummary: cleanConcern,
+      paymentMethod: paymentDetails.paymentMethod,
+      paymentReference: paymentDetails.paymentReference,
+      paymentStatus: 'Pending Verification',
+      amountUSD: paymentDetails.amountUSD,
       createdAt: new Date().toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
@@ -197,37 +284,68 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       }),
     };
 
+    const defaultOwner = content.paymentSettings.ownerNotificationEmail || 'enrichmyhealth@gmail.com';
+
+    try {
+      const response = await fetch('/api/send-confirmation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookingId: newBooking.id,
+          packageName: newBooking.packageName,
+          duration: newBooking.duration,
+          priceINR: newBooking.priceINR,
+          amountUSD: newBooking.amountUSD,
+          medium: newBooking.medium,
+          language: newBooking.language,
+          dateLabel: newBooking.dateLabel,
+          timeSlot: newBooking.timeSlot,
+          clientName: newBooking.clientName,
+          clientEmail: newBooking.clientEmail,
+          clientPhone: newBooking.clientPhone,
+          concernSummary: newBooking.concernSummary,
+          paymentMethod: newBooking.paymentMethod,
+          paymentReference: newBooking.paymentReference,
+        }),
+      });
+      const result = await response.json();
+      const resolvedOwner =
+        typeof result?.ownerEmail === 'string' && result.ownerEmail
+          ? result.ownerEmail
+          : defaultOwner;
+
+      if (response.ok && result?.sent) {
+        setEmailStatus({ state: 'sent', ownerEmail: resolvedOwner });
+      } else if (result?.configured === false) {
+        setEmailStatus({ state: 'not_configured', ownerEmail: resolvedOwner });
+      } else {
+        setEmailStatus({ state: 'failed', ownerEmail: resolvedOwner });
+      }
+    } catch {
+      setEmailStatus({ state: 'failed', ownerEmail: defaultOwner });
+    } finally {
+      setIsSendingEmail(false);
+    }
+
     saveBookedAppointment(newBooking);
     setConfirmedBooking(newBooking);
-    setStep(4);
+    setShowPendingPopup(true);
+    setStep(5);
     if (onBookingComplete) {
       onBookingComplete(newBooking);
     }
   };
 
-  const handleDownloadSummary = () => {
-    if (!confirmedBooking) return;
-    const summaryText = [
-      `ENRICH MY HEALTH — CONSULTATION CONFIRMATION`,
-      `Reference ID: ${confirmedBooking.id}`,
-      `Counselor: ${content.counselorName} (${content.credentialsSummary})`,
-      `Session Type: ${confirmedBooking.packageName} (${confirmedBooking.duration})`,
-      `Format & Language: ${confirmedBooking.medium} · ${confirmedBooking.language}`,
-      `Scheduled Date & Time: ${confirmedBooking.dateLabel} at ${confirmedBooking.timeSlot}`,
-      `Consultation Fee: ${confirmedBooking.priceINR}`,
-      `Client: ${confirmedBooking.clientName} (${confirmedBooking.clientEmail} / ${confirmedBooking.clientPhone})`,
-      `Confidential Notes: ${confirmedBooking.concernSummary}`,
-      ``,
-      `Practice Contact: ${content.contactEmail} | ${content.contactPhone}`,
-    ].join('\n');
-
-    const blob = new Blob([summaryText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `EnrichMyHealth-${confirmedBooking.id}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleDownloadSummary = async () => {
+    if (!confirmedBooking || isGeneratingPdf) return;
+    setIsGeneratingPdf(true);
+    try {
+      await downloadConsultationPassPdf(confirmedBooking, content);
+    } catch (err) {
+      console.error('Failed to generate PDF pass:', err);
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
 
   return (
@@ -251,7 +369,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               {step === 1 && 'Select Your Consultation Session'}
               {step === 2 && 'Choose Format (Video / Audio / Chat) & Slot'}
               {step === 3 && 'Your Confidential Details'}
-              {step === 4 && 'Consultation Scheduled'}
+              {step === 4 && 'Complete Payment Checkout'}
+              {step === 5 && 'Payment Complete — Slot Booked'}
             </h2>
           </div>
           <button
@@ -264,8 +383,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           </button>
         </div>
 
-        {/* Step Indicator (Steps 1-3) */}
-        {step < 4 && (
+        {/* Step Indicator (Steps 1-4) */}
+        {step < 5 && (
           <div className="px-5 sm:px-6 py-3 bg-[#FAF8F5] border-b border-[#E4DFD7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -275,7 +394,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   step === 1 ? 'font-semibold text-[#2F5D46]' : 'hover:text-[#1E2621]'
                 } cursor-pointer`}
               >
-                01. Session Type
+                01. Session
               </button>
               <span>·</span>
               <button
@@ -285,14 +404,24 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   step === 2 ? 'font-semibold text-[#2F5D46]' : 'hover:text-[#1E2621]'
                 } cursor-pointer`}
               >
-                02. Format & Slot
+                02. Slot
               </button>
               <span>·</span>
-              <span className={step === 3 ? 'font-semibold text-[#2F5D46]' : ''}>
-                03. Confidential Intake
+              <button
+                type="button"
+                onClick={() => step > 3 && setStep(3)}
+                className={`${
+                  step === 3 ? 'font-semibold text-[#2F5D46]' : 'hover:text-[#1E2621]'
+                } cursor-pointer`}
+              >
+                03. Details
+              </button>
+              <span>·</span>
+              <span className={step === 4 ? 'font-semibold text-[#2F5D46]' : ''}>
+                04. Payment
               </span>
             </div>
-            <span className="font-tabular text-[#526056]">Step {step} of 3</span>
+            <span className="font-tabular text-[#526056]">Step {step} of 4</span>
           </div>
         )}
 
@@ -373,7 +502,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       [
                         {
                           id: 'Video Call' as const,
-                          label: 'HD Video Call',
+                          label: 'Video Call',
                           sub: 'Face-to-face online session',
                           icon: Video,
                         },
@@ -448,73 +577,89 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </div>
               </div>
 
-              {/* Date Picker */}
-              <div>
-                <label className="block text-xs font-medium text-[#526056] mb-2">
-                  Select Available Date
-                </label>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-                  {upcomingDays.map((d) => {
-                    const active = selectedDate === d.fullLabel;
-                    return (
-                      <button
-                        key={d.iso}
-                        type="button"
-                        onClick={() => setSelectedDate(d.fullLabel)}
-                        className={`p-3 rounded-xl border text-center transition-all duration-150 cursor-pointer ${
-                          active
-                            ? 'bg-[#2F5D46] text-white border-[#2F5D46] shadow-xs -translate-y-0.5'
-                            : 'bg-white text-[#1E2621] border-[#E4DFD7] hover:border-[#2F5D46]/60 hover:-translate-y-0.5'
-                        }`}
-                      >
-                        <span
-                          className={`block text-xs ${
-                            active ? 'text-white/80' : 'text-[#526056]'
-                          }`}
-                        >
-                          {d.dayName}
-                        </span>
-                        <span className="block text-lg font-tabular font-semibold mt-0.5">
-                          {d.dateNum}
-                        </span>
-                        <span
-                          className={`block text-xs ${
-                            active ? 'text-white/80' : 'text-[#526056]'
-                          }`}
-                        >
-                          {d.monthShort}
-                        </span>
-                      </button>
-                    );
-                  })}
+              {slotNotice && (
+                <div className="p-3.5 rounded-xl bg-[#9E3B33]/10 border border-[#9E3B33]/30 text-xs text-[#9E3B33] font-medium">
+                  {slotNotice}
                 </div>
+              )}
+
+              {/* Full-Month Calendar Picker */}
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <label className="block text-xs font-medium text-[#526056]">
+                    Select Any Available Date
+                  </label>
+                  <span className="text-xs font-tabular font-semibold text-[#2F5D46]">
+                    Selected: {selectedDate}
+                  </span>
+                </div>
+                <CalendarPicker
+                  selectedIso={selectedDateIso}
+                  onSelectDate={(d) => {
+                    setSelectedDateIso(d.iso);
+                    setSelectedDate(d.fullLabel);
+                    setSlotNotice('');
+                  }}
+                />
               </div>
 
-              {/* Time Slot Picker */}
+              {/* Live Time Slot Availability */}
               <div>
-                <label className="block text-xs font-medium text-[#526056] mb-2">
-                  Select Time Slot (Indian Standard Time)
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {TIME_SLOTS.map((slot) => {
-                    const active = selectedTime === slot.time;
-                    return (
-                      <button
-                        key={slot.time}
-                        type="button"
-                        onClick={() => setSelectedTime(slot.time)}
-                        className={`py-3 px-4 rounded-xl border text-left transition-all duration-150 cursor-pointer ${
-                          active
-                            ? 'bg-[#2F5D46]/10 border-[#2F5D46] text-[#1E2621] shadow-xs -translate-y-0.5'
-                            : 'bg-white border-[#E4DFD7] text-[#1E2621] hover:border-[#2F5D46]/60 hover:-translate-y-0.5'
-                        }`}
-                      >
-                        <div className="text-sm font-tabular font-semibold">{slot.time}</div>
-                        <div className="text-xs text-[#526056] mt-0.5">{slot.period} Slot</div>
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <label className="block text-xs font-medium text-[#526056]">
+                    Available Time Slots for {selectedDate} (IST)
+                  </label>
+                  <span className="text-[11px] font-tabular text-[#526056]">
+                    {loadingSlots
+                      ? 'Checking live availability...'
+                      : `${TIME_SLOTS.length - bookedSlotsForDate.length} of ${TIME_SLOTS.length} open`}
+                  </span>
                 </div>
+
+                {TIME_SLOTS.filter((slot) => !bookedSlotsForDate.includes(slot.time)).length === 0 ? (
+                  <div className="p-4 rounded-xl bg-[#F3EFEA] border border-[#E4DFD7] text-center text-xs text-[#526056]">
+                    All time slots for <strong>{selectedDate}</strong> are already booked. Please choose another date on the calendar above.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {TIME_SLOTS.map((slot) => {
+                      const isBooked = bookedSlotsForDate.includes(slot.time);
+                      if (isBooked) {
+                        return (
+                          <div
+                            key={slot.time}
+                            aria-disabled="true"
+                            className="py-3 px-4 rounded-xl border border-[#E4DFD7] bg-[#F3EFEA]/70 text-[#526056]/60 cursor-not-allowed select-none"
+                          >
+                            <div className="text-sm font-tabular line-through">{slot.time}</div>
+                            <div className="text-[11px] text-[#9E3B33]/80 mt-0.5 font-medium">
+                              Booked
+                            </div>
+                          </div>
+                        );
+                      }
+                      const active = selectedTime === slot.time;
+                      return (
+                        <button
+                          key={slot.time}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTime(slot.time);
+                            setSlotNotice('');
+                          }}
+                          className={`py-3 px-4 rounded-xl border text-left transition-all duration-150 cursor-pointer ${
+                            active
+                              ? 'bg-[#2F5D46]/10 border-[#2F5D46] text-[#1E2621] shadow-xs -translate-y-0.5'
+                              : 'bg-white border-[#E4DFD7] text-[#1E2621] hover:border-[#2F5D46]/60 hover:-translate-y-0.5'
+                          }`}
+                        >
+                          <div className="text-sm font-tabular font-semibold">{slot.time}</div>
+                          <div className="text-xs text-[#2F5D46] mt-0.5">{slot.period} · Open</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E4DFD7]">
@@ -528,8 +673,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(3)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2F5D46] text-white text-sm font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                  disabled={!selectedTime || bookedSlotsForDate.includes(selectedTime)}
+                  onClick={() => {
+                    if (!selectedTime || bookedSlotsForDate.includes(selectedTime)) {
+                      setSlotNotice('Please choose an available time slot to continue.');
+                      return;
+                    }
+                    setSlotNotice('');
+                    setStep(3);
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2F5D46] text-white text-sm font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <span>Continue to Details</span>
                   <ArrowRight className="w-4 h-4" />
@@ -539,7 +692,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           )}
 
           {step === 3 && (
-            <form onSubmit={handleConfirmBooking} className="space-y-5">
+            <form onSubmit={handleProceedToPayment} className="space-y-5">
               {/* Selected Summary Box */}
               <div className="p-4 rounded-xl bg-[#F3EFEA] border border-[#E4DFD7] flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -579,16 +732,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1E2621] mb-1.5">
+                  <label
+                    htmlFor="booking-client-phone"
+                    className="block text-xs font-medium text-[#1E2621] mb-1.5"
+                  >
                     Phone / WhatsApp Number *
                   </label>
-                  <input
-                    type="tel"
+                  <PhoneInputWithCountry
+                    id="booking-client-phone"
+                    countryCode={clientCountryCode}
+                    onCountryCodeChange={setClientCountryCode}
+                    phoneNumber={clientPhone}
+                    onPhoneNumberChange={setClientPhone}
                     required
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="w-full px-3.5 py-2.5 bg-white border border-[#E4DFD7] rounded-lg text-sm font-tabular text-[#1E2621] focus:outline-none focus:border-[#2F5D46]"
+                    placeholder="98765 43210"
                   />
                 </div>
               </div>
@@ -634,28 +791,169 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#2F5D46] text-white text-sm font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>Confirm Consultation</span>
-                  <CheckCircle2 className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </form>
           )}
 
-          {step === 4 && confirmedBooking && (
+          {step === 4 && (
+            <PaymentCheckoutStep
+              content={content}
+              selectedPackage={selectedPackage}
+              medium={medium}
+              language={language}
+              dateLabel={selectedDate}
+              timeSlot={selectedTime}
+              clientName={clientName.trim() || 'Guest'}
+              isSubmitting={isSendingEmail}
+              onBack={() => setStep(3)}
+              onOpenLiveChat={onOpenLiveChat ? () => {
+                onClose();
+                onOpenLiveChat();
+              } : undefined}
+              onCompletePayment={handleCompletePayment}
+            />
+          )}
+
+          {step === 5 && confirmedBooking && (
             <div className="space-y-6">
-              <div className="p-6 rounded-2xl bg-[#2F5D46]/8 border border-[#2F5D46]/25 text-center space-y-2">
+              {showPendingPopup && (
+                <div
+                  className="fixed inset-0 z-60 flex items-center justify-center bg-[#1E2621]/65 backdrop-blur-xs p-4"
+                  role="alertdialog"
+                  aria-modal="true"
+                  aria-labelledby="payment-pending-popup-title"
+                >
+                  <div className="w-full max-w-md rounded-2xl bg-white border border-[#E4DFD7] shadow-2xl p-6 sm:p-7 text-center space-y-4">
+                    <div className="w-12 h-12 rounded-full bg-[#FDF6E9] border border-[#E5C687] text-[#8A5A2B] flex items-center justify-center mx-auto">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-[#8A5A2B]">
+                        Status: Payment Unverified
+                      </p>
+                      <h4
+                        id="payment-pending-popup-title"
+                        className="text-2xl font-editorial font-semibold text-[#1E2621]"
+                      >
+                        Slot Request Received
+                      </h4>
+                    </div>
+                    <p className="text-sm text-[#526056] leading-relaxed">
+                      Thank you, <strong className="text-[#1E2621]">{confirmedBooking.clientName}</strong>. Your slot is reserved while we verify your payment.{' '}
+                      <strong className="text-[#1E2621]">
+                        You will receive an email once your payment status is confirmed shortly
+                      </strong>
+                      , followed by further communication before your scheduled slot.
+                    </p>
+                    <div className="px-4 py-3 rounded-xl bg-[#FAF8F5] border border-[#E4DFD7]">
+                      <p className="text-xs sm:text-sm font-editorial italic text-[#1E2621] leading-relaxed">
+                        “Taking the first step toward your peace of mind is an act of quiet courage.”
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPendingPopup(false)}
+                      className="w-full py-2.5 px-5 bg-[#2F5D46] text-white text-sm font-medium rounded-xl hover:bg-[#244836] transition-colors cursor-pointer"
+                    >
+                      Got It, View Booking Summary
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="p-6 rounded-2xl bg-[#2F5D46]/8 border border-[#2F5D46]/25 text-center space-y-2.5">
                 <div className="w-12 h-12 rounded-full bg-[#2F5D46] text-white flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <p className="text-xs font-tabular text-[#2F5D46]">
+                <p className="text-xs font-tabular text-[#2F5D46] font-medium">
                   Booking Reference · {confirmedBooking.id}
                 </p>
                 <h3 className="text-2xl font-editorial font-semibold text-[#1E2621]">
-                  Your {confirmedBooking.medium} session with {content.counselorName} is reserved.
+                  Slot Reserved — Verification Pending
                 </h3>
-                <p className="text-sm text-[#526056] max-w-md mx-auto">
-                  A private session confirmation and encrypted consultation link have been prepared for{' '}
-                  <span className="text-[#1E2621] font-medium">{confirmedBooking.clientEmail}</span>.
+                <p className="text-xs font-medium text-[#8A5A2B]">
+                  Payment Status: Payment Unverified (Ref: {confirmedBooking.paymentReference || 'Submitted'})
                 </p>
+                <p className="text-xs text-[#526056] max-w-md mx-auto leading-relaxed">
+                  You will receive a short email confirming your payment is successful once verified shortly, with further communication before your scheduled slot.
+                </p>
+
+                <div className="max-w-md mx-auto mt-3 px-4 py-3 rounded-xl bg-white/80 border border-[#E4DFD7]">
+                  <p className="text-sm font-editorial italic text-[#1E2621] leading-relaxed">
+                    “Taking the first step toward your peace of mind is an act of quiet courage. You do not have to carry everything alone.”
+                  </p>
+                </div>
+
+                {emailStatus.state === 'sent' ? (
+                  <p className="text-sm text-[#526056] max-w-lg mx-auto leading-relaxed">
+                    A confirmation email containing your complete consultation summary has been sent to{' '}
+                    <span className="text-[#1E2621] font-medium">{confirmedBooking.clientEmail}</span>, and a copy has been sent to{' '}
+                    <span className="text-[#1E2621] font-medium">{emailStatus.ownerEmail}</span>{' '}
+                    on your behalf with your slot and payment details. If you have any questions or doubts, please reach out to{' '}
+                    <a
+                      href={`mailto:${emailStatus.ownerEmail}`}
+                      className="text-[#2F5D46] font-medium underline underline-offset-4"
+                    >
+                      {emailStatus.ownerEmail}
+                    </a>
+                    .
+                  </p>
+                ) : (
+                  <div className="text-left max-w-lg mx-auto p-4 rounded-xl bg-[#FDF6E9] border border-[#E5C687] space-y-2">
+                    <p className="text-xs font-semibold text-[#7A4E0B]">
+                      Action needed to deliver your confirmation email
+                    </p>
+                    <p className="text-xs text-[#5A4319] leading-relaxed">
+                      Your {confirmedBooking.medium} slot with {content.counselorName} is saved in your browser, but{' '}
+                      <strong>automatic email delivery could not run yet</strong>. To make sure{' '}
+                      <span className="font-semibold">{emailStatus.ownerEmail}</span> receives your booking and payment details immediately, please send your summary using Email or WhatsApp below.
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <a
+                        href={`mailto:${encodeURIComponent(emailStatus.ownerEmail)}?subject=${encodeURIComponent(
+                          `Consultation Confirmation — ${confirmedBooking.id} (${confirmedBooking.clientName})`
+                        )}&body=${encodeURIComponent(
+                          [
+                            `Hello Ms. Chitra Kadu / Enrich My Health Team,`,
+                            ``,
+                            `I have completed my booking and payment for an online consultation.`,
+                            `Booking Reference: ${confirmedBooking.id}`,
+                            `Status: Payment Unverified`,
+                            `Name: ${confirmedBooking.clientName}`,
+                            `Email: ${confirmedBooking.clientEmail}`,
+                            `Phone / WhatsApp: ${confirmedBooking.clientPhone}`,
+                            `Session: ${confirmedBooking.packageName} (${confirmedBooking.duration})`,
+                            `Date & Time: ${confirmedBooking.dateLabel} at ${confirmedBooking.timeSlot}`,
+                            `Format & Language: ${confirmedBooking.medium} · ${confirmedBooking.language}`,
+                            `Amount Paid: ${confirmedBooking.priceINR} via ${confirmedBooking.paymentMethod}`,
+                            confirmedBooking.paymentReference
+                              ? `Note / Reference: ${confirmedBooking.paymentReference}`
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join('\n')
+                        )}`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] transition-colors whitespace-nowrap"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Send Email Now</span>
+                      </a>
+                      <a
+                        href={`https://wa.me/${content.contactPhone.replace(/\D/g, '') || '919482146334'}?text=${encodeURIComponent(
+                          `Hello Ms. Chitra Kadu, I booked a consultation on Enrich My Health.\nRef: ${confirmedBooking.id}\nName: ${confirmedBooking.clientName}\nEmail: ${confirmedBooking.clientEmail}\nPhone: ${confirmedBooking.clientPhone}\nSession: ${confirmedBooking.packageName} (${confirmedBooking.medium}, ${confirmedBooking.language})\nSlot: ${confirmedBooking.dateLabel} at ${confirmedBooking.timeSlot}\nPaid: ${confirmedBooking.priceINR} via ${confirmedBooking.paymentMethod}${confirmedBooking.paymentReference ? `\nNote: ${confirmedBooking.paymentReference}` : ''}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#2F5D46] text-[#2F5D46] text-xs font-medium rounded-lg hover:bg-[#2F5D46]/5 transition-colors whitespace-nowrap"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Send on WhatsApp</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="p-5 rounded-xl bg-white border border-[#E4DFD7] space-y-3 text-sm">
@@ -679,6 +977,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     {confirmedBooking.medium} · {confirmedBooking.language}
                   </span>
                 </div>
+                <div className="flex flex-wrap justify-between gap-2 py-1.5 border-b border-[#E4DFD7]/60">
+                  <span className="text-[#526056]">Payment Method & Status</span>
+                  <span className="font-medium text-[#1E2621]">
+                    {confirmedBooking.paymentMethod} ·{' '}
+                    <span className="text-[#8A5A2B]">
+                      Payment Unverified
+                    </span>
+                  </span>
+                </div>
+                {confirmedBooking.paymentReference && (
+                  <div className="flex flex-wrap justify-between gap-2 py-1.5 border-b border-[#E4DFD7]/60">
+                    <span className="text-[#526056]">Payment Note / Reference</span>
+                    <span className="font-tabular font-medium text-[#1E2621]">
+                      {confirmedBooking.paymentReference}
+                    </span>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-between gap-2 py-1.5">
                   <span className="text-[#526056]">Session Fee</span>
                   <span className="font-tabular font-semibold text-[#2F5D46]">
@@ -691,12 +1006,51 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={isGeneratingPdf}
                     onClick={handleDownloadSummary}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-[#E4DFD7] text-[#1E2621] text-xs font-medium rounded-lg hover:bg-[#F3EFEA] transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-[#E4DFD7] text-[#1E2621] text-xs font-medium rounded-lg hover:bg-[#F3EFEA] transition-colors whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <Download className="w-4 h-4 text-[#2F5D46]" />
-                    <span>Download Pass</span>
+                    {isGeneratingPdf ? (
+                      <>
+                        <Loader2 className="w-4 h-4 text-[#2F5D46] animate-spin" />
+                        <span>Preparing PDF...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4 text-[#2F5D46]" />
+                        <span>Download Pass (PDF)</span>
+                      </>
+                    )}
                   </button>
+                  <a
+                    href={`mailto:${encodeURIComponent(emailStatus.ownerEmail)}?subject=${encodeURIComponent(
+                      `Consultation Confirmation — ${confirmedBooking.id} (${confirmedBooking.clientName})`
+                    )}&body=${encodeURIComponent(
+                      [
+                        `Hello Ms. Chitra Kadu / Enrich My Health Team,`,
+                        ``,
+                        `I have completed my booking and payment for an online consultation.`,
+                        `Booking Reference: ${confirmedBooking.id}`,
+                        `Status: Payment Unverified`,
+                        `Name: ${confirmedBooking.clientName}`,
+                        `Email: ${confirmedBooking.clientEmail}`,
+                        `Phone: ${confirmedBooking.clientPhone}`,
+                        `Session: ${confirmedBooking.packageName} (${confirmedBooking.duration})`,
+                        `Date & Time: ${confirmedBooking.dateLabel} at ${confirmedBooking.timeSlot}`,
+                        `Format & Language: ${confirmedBooking.medium} · ${confirmedBooking.language}`,
+                        `Amount Paid: ${confirmedBooking.priceINR} via ${confirmedBooking.paymentMethod}`,
+                        confirmedBooking.paymentReference
+                          ? `Note / Reference: ${confirmedBooking.paymentReference}`
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join('\n')
+                    )}`}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#F3EFEA] border border-[#E4DFD7] text-[#1E2621] text-xs font-medium rounded-lg hover:border-[#2F5D46] transition-colors whitespace-nowrap"
+                  >
+                    <Mail className="w-4 h-4 text-[#2F5D46]" />
+                    <span>Email Confirmation</span>
+                  </a>
                   {onOpenLiveChat && (
                     <button
                       type="button"
