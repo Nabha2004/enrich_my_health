@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   ShieldCheck,
   Download,
-  Mail,
   Loader2,
 } from 'lucide-react';
 import { PracticeContent, SessionPackage } from '../data/defaultContent';
@@ -901,58 +900,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     .
                   </p>
                 ) : (
-                  <div className="text-left max-w-lg mx-auto p-4 rounded-xl bg-[#FDF6E9] border border-[#E5C687] space-y-2">
-                    <p className="text-xs font-semibold text-[#7A4E0B]">
-                      Action needed to deliver your confirmation email
-                    </p>
-                    <p className="text-xs text-[#5A4319] leading-relaxed">
-                      Your {confirmedBooking.medium} slot with {content.counselorName} is saved in your browser, but{' '}
-                      <strong>automatic email delivery could not run yet</strong>. To make sure{' '}
-                      <span className="font-semibold">{emailStatus.ownerEmail}</span> receives your booking and payment details immediately, please send your summary using Email or WhatsApp below.
-                    </p>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <a
-                        href={`mailto:${encodeURIComponent(emailStatus.ownerEmail)}?subject=${encodeURIComponent(
-                          `Consultation Confirmation — ${confirmedBooking.id} (${confirmedBooking.clientName})`
-                        )}&body=${encodeURIComponent(
-                          [
-                            `Hello Ms. Chitra Kadu / Enrich My Health Team,`,
-                            ``,
-                            `I have completed my booking and payment for an online consultation.`,
-                            `Booking Reference: ${confirmedBooking.id}`,
-                            `Status: Payment Unverified`,
-                            `Name: ${confirmedBooking.clientName}`,
-                            `Email: ${confirmedBooking.clientEmail}`,
-                            `Phone / WhatsApp: ${confirmedBooking.clientPhone}`,
-                            `Session: ${confirmedBooking.packageName} (${confirmedBooking.duration})`,
-                            `Date & Time: ${confirmedBooking.dateLabel} at ${confirmedBooking.timeSlot}`,
-                            `Format & Language: ${confirmedBooking.medium} · ${confirmedBooking.language}`,
-                            `Amount Paid: ${confirmedBooking.priceINR} via ${confirmedBooking.paymentMethod}`,
-                            confirmedBooking.paymentReference
-                              ? `Note / Reference: ${confirmedBooking.paymentReference}`
-                              : '',
-                          ]
-                            .filter(Boolean)
-                            .join('\n')
-                        )}`}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] transition-colors whitespace-nowrap"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>Send Email Now</span>
-                      </a>
-                      <a
-                        href={`https://wa.me/${content.contactPhone.replace(/\D/g, '') || '919482146334'}?text=${encodeURIComponent(
-                          `Hello Ms. Chitra Kadu, I booked a consultation on Enrich My Health.\nRef: ${confirmedBooking.id}\nName: ${confirmedBooking.clientName}\nEmail: ${confirmedBooking.clientEmail}\nPhone: ${confirmedBooking.clientPhone}\nSession: ${confirmedBooking.packageName} (${confirmedBooking.medium}, ${confirmedBooking.language})\nSlot: ${confirmedBooking.dateLabel} at ${confirmedBooking.timeSlot}\nPaid: ${confirmedBooking.priceINR} via ${confirmedBooking.paymentMethod}${confirmedBooking.paymentReference ? `\nNote: ${confirmedBooking.paymentReference}` : ''}`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#2F5D46] text-[#2F5D46] text-xs font-medium rounded-lg hover:bg-[#2F5D46]/5 transition-colors whitespace-nowrap"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Send on WhatsApp</span>
-                      </a>
-                    </div>
-                  </div>
+                  <p className="text-sm text-[#526056] max-w-lg mx-auto leading-relaxed">
+                    Your slot is reserved with{' '}
+                    <span className="text-[#1E2621] font-medium">{content.counselorName}</span>. If
+                    you do not receive your confirmation email within a few minutes, please reach out
+                    to{' '}
+                    <span className="text-[#2F5D46] font-medium">{emailStatus.ownerEmail}</span>{' '}
+                    with your booking reference{' '}
+                    <span className="font-tabular font-semibold text-[#1E2621]">
+                      {confirmedBooking.id}
+                    </span>
+                    .
+                  </p>
                 )}
               </div>
 
@@ -1022,35 +981,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       </>
                     )}
                   </button>
-                  <a
-                    href={`mailto:${encodeURIComponent(emailStatus.ownerEmail)}?subject=${encodeURIComponent(
-                      `Consultation Confirmation — ${confirmedBooking.id} (${confirmedBooking.clientName})`
-                    )}&body=${encodeURIComponent(
-                      [
-                        `Hello Ms. Chitra Kadu / Enrich My Health Team,`,
-                        ``,
-                        `I have completed my booking and payment for an online consultation.`,
-                        `Booking Reference: ${confirmedBooking.id}`,
-                        `Status: Payment Unverified`,
-                        `Name: ${confirmedBooking.clientName}`,
-                        `Email: ${confirmedBooking.clientEmail}`,
-                        `Phone: ${confirmedBooking.clientPhone}`,
-                        `Session: ${confirmedBooking.packageName} (${confirmedBooking.duration})`,
-                        `Date & Time: ${confirmedBooking.dateLabel} at ${confirmedBooking.timeSlot}`,
-                        `Format & Language: ${confirmedBooking.medium} · ${confirmedBooking.language}`,
-                        `Amount Paid: ${confirmedBooking.priceINR} via ${confirmedBooking.paymentMethod}`,
-                        confirmedBooking.paymentReference
-                          ? `Note / Reference: ${confirmedBooking.paymentReference}`
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join('\n')
-                    )}`}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#F3EFEA] border border-[#E4DFD7] text-[#1E2621] text-xs font-medium rounded-lg hover:border-[#2F5D46] transition-colors whitespace-nowrap"
-                  >
-                    <Mail className="w-4 h-4 text-[#2F5D46]" />
-                    <span>Email Confirmation</span>
-                  </a>
                   {onOpenLiveChat && (
                     <button
                       type="button"
