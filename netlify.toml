@@ -2,6 +2,11 @@
   command = "npm run build"
   publish = "dist"
 
+[build.environment]
+  # OWNER_EMAIL and SMTP_USER hold the practice's public contact email, which is
+  # intentionally displayed on the site. SMTP_PASS is still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "OWNER_EMAIL,SMTP_USER"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
