@@ -28,6 +28,7 @@ import {
   releaseBookedSlot,
   AdminBookingRecord,
 } from '../lib/firebase';
+import { HolisticEditorTabs } from './HolisticEditorTabs';
 
 interface ContentCustomizerDrawerProps {
   isOpen: boolean;
@@ -40,7 +41,12 @@ interface ContentCustomizerDrawerProps {
 type StudioTab =
   | 'sections'
   | 'hero'
+  | 'homeHolistic'
   | 'about'
+  | 'aboutHolistic'
+  | 'healthConcerns'
+  | 'ourTherapies'
+  | 'lineOfTreatment'
   | 'modalities'
   | 'matcher'
   | 'specializations'
@@ -55,14 +61,19 @@ type StudioTab =
 const SECTION_LABELS: Array<{ key: keyof SectionVisibility; title: string; desc: string }> = [
   { key: 'heroPlanner', title: 'Hero Quick Consultation Planner', desc: 'Right-hand Video/Audio/Chat slot card in the hero banner.' },
   { key: 'trustBar', title: 'Credentials & Trust Strip', desc: 'Experience, sessions completed, satisfaction, and languages bar.' },
-  { key: 'about', title: 'About Ms. Chitra Kadu', desc: 'Portrait, biography paragraphs, and qualifications list.' },
+  { key: 'homeHolistic', title: 'Home Holistic Introduction', desc: 'Taglines, 2,000+ People Guided stat, and 8 reflective questions.' },
+  { key: 'about', title: 'About Ms. Chitra Kadu', desc: 'Portrait, personal letter, and qualifications list.' },
+  { key: 'aboutHolistic', title: 'About Enrich My Health & Team', desc: 'WHO philosophy, 6 wellness dimensions, vision, mission, and team of experts.' },
   { key: 'modalities', title: 'Therapeutic Modalities', desc: 'CBT, ACT, Behavioral Interventions, and Yogic Mindfulness cards.' },
-  { key: 'wellnessMatcher', title: 'Interactive Wellness Matcher', desc: '"What brings you here today?" selector tool.' },
+  { key: 'healthConcerns', title: 'Health Concerns We Support', desc: '5 tabbed categories plus medical disclaimers & safety notice.' },
+  { key: 'ourTherapies', title: 'Our Therapies', desc: '5-pillar showcase with accordions and commitment strip.' },
+  { key: 'lineOfTreatment', title: 'Line of Treatment', desc: '4 dimensions, 6 awareness pillars, and 4-step WHOQOL procedure.' },
+  { key: 'wellnessMatcher', title: 'Interactive Wellness Matcher', desc: '"How are you feeling right now?" selector tool.' },
   { key: 'specializations', title: 'Therapy Areas & Specializations', desc: 'Filterable therapy focus cards and detail modals.' },
   { key: 'consultationModes', title: 'Consultation Modes Strip', desc: 'Video, Voice Audio, and Live Text Chat overview.' },
   { key: 'process', title: 'How Online Therapy Works', desc: '3-step consultation journey section.' },
   { key: 'packages', title: 'Session Packages & Fees', desc: 'Consultation plans, durations, pricing, and included bullets.' },
-  { key: 'clientStories', title: 'Client Stories / Testimonials', desc: 'Client reflections and outcome metrics section.' },
+  { key: 'clientStories', title: 'Testimonials / Client Stories', desc: 'Client reflections and outcome metrics section.' },
   { key: 'faq', title: 'Frequently Asked Questions', desc: 'Expandable FAQ accordion section.' },
   { key: 'floatingChat', title: 'Floating Help Chat Button', desc: 'Bottom-right Help Chat drawer button across the site.' },
 ];
@@ -128,9 +139,8 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
     try {
       const signedIn = await signInOwnerWithGoogle();
       if (!isAuthorizedOwner(signedIn)) {
-        setAuthError(
-          `Signed in as ${signedIn.email || 'unknown'}, which is not listed as an owner account.`
-        );
+        await signOutOwner();
+        setAuthError('This Google account does not have admin access.');
       }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Sign-in cancelled or failed.');
@@ -142,31 +152,31 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
     setSaveError('');
     setSavedNotice('');
 
-    // Always apply locally immediately
-    onSave(draft);
+    if (!ownerSignedIn) {
+      setSaveError('Admin sign-in is required to edit and publish website material globally.');
+      return;
+    }
 
-    if (ownerSignedIn) {
-      setIsSavingGlobal(true);
-      try {
-        await saveGlobalSiteContent(draft);
-        setSavedNotice('Published globally for all visitors');
-      } catch (err) {
-        setSaveError(
-          err instanceof Error
-            ? err.message
-            : 'Saved in this browser, but failed to publish globally.'
-        );
-      } finally {
-        setIsSavingGlobal(false);
-      }
-    } else {
-      setSavedNotice('Saved in this browser (sign in above to publish globally)');
+    setIsSavingGlobal(true);
+    try {
+      await saveGlobalSiteContent(draft);
+      onSave(draft);
+      setSavedNotice('Published globally for all visitors');
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to publish changes globally. Please check your connection and try again.'
+      );
+    } finally {
+      setIsSavingGlobal(false);
     }
 
     setTimeout(() => setSavedNotice(''), 4000);
   };
 
   const handleCopyJson = async () => {
+    if (!ownerSignedIn) return;
     try {
       await navigator.clipboard.writeText(JSON.stringify(draft, null, 2));
       setCopiedJson(true);
@@ -178,14 +188,19 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
 
   const tabs: Array<{ id: StudioTab; label: string }> = [
     { id: 'sections', label: 'Keep / Hide Sections' },
-    { id: 'packages', label: 'Packages & Bullets' },
     { id: 'hero', label: 'Brand & Hero' },
-    { id: 'about', label: 'About & Credentials' },
+    { id: 'homeHolistic', label: 'Home Holistic' },
+    { id: 'about', label: 'About Chitra' },
+    { id: 'aboutHolistic', label: 'About Centre & Team' },
+    { id: 'healthConcerns', label: 'Health Concerns' },
+    { id: 'ourTherapies', label: 'Our Therapies' },
+    { id: 'lineOfTreatment', label: 'Line of Treatment' },
+    { id: 'packages', label: 'Packages & Bullets' },
     { id: 'specializations', label: 'Therapy Areas' },
     { id: 'modalities', label: 'Modalities' },
     { id: 'matcher', label: 'Wellness Matcher' },
     { id: 'process', label: 'Process Steps' },
-    { id: 'stories', label: 'Client Stories' },
+    { id: 'stories', label: 'Testimonials' },
     { id: 'faqs', label: 'FAQs' },
     { id: 'payments', label: 'Payments & QR' },
     { id: 'contact', label: 'Contact & Hours' },
@@ -218,24 +233,26 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleCopyJson}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E4DFD7] rounded-lg text-[11px] font-medium text-[#1E2621] hover:border-[#2F5D46] transition-colors cursor-pointer"
-              title="Copy entire content JSON to share or back up"
-            >
-              {copiedJson ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-[#2F5D46]" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5 text-[#526056]" />
-                  <span>Copy JSON</span>
-                </>
-              )}
-            </button>
+            {ownerSignedIn && (
+              <button
+                type="button"
+                onClick={handleCopyJson}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E4DFD7] rounded-lg text-[11px] font-medium text-[#1E2621] hover:border-[#2F5D46] transition-colors cursor-pointer"
+                title="Copy entire content JSON to share or back up"
+              >
+                {copiedJson ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#2F5D46]" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 text-[#526056]" />
+                    <span>Copy JSON</span>
+                  </>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -253,12 +270,12 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
             <div className="flex items-center gap-2 text-[#2F5D46]">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>
-                Owner verified (<strong>{user?.email}</strong>) — saves publish live to every visitor.
+                Admin verified — edits publish globally for all visitors.
               </span>
             </div>
           ) : (
             <span className="text-[#526056]">
-              Sign in as owner to publish edits globally to all visitors.
+              Admin access required to edit website material globally.
             </span>
           )}
 
@@ -289,6 +306,33 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
           </div>
         )}
 
+        {/* Gate the entire editor strictly behind verified Admin Sign-In */}
+        {!ownerSignedIn ? (
+          <div className="flex-1 overflow-y-auto p-6 sm:p-10 flex items-center justify-center">
+            <div className="w-full max-w-md rounded-2xl bg-white border border-[#E4DFD7] p-7 text-center space-y-5 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-[#2F5D46]/10 text-[#2F5D46] flex items-center justify-center mx-auto">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-semibold text-[#1E2621]">
+                  Admin Sign-In Required
+                </h3>
+                <p className="text-xs sm:text-sm text-[#526056] leading-relaxed">
+                  Only verified administrators can edit, hide, or publish website material globally for all visitors.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleOwnerSignIn()}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#2F5D46] text-white text-xs sm:text-sm font-medium hover:bg-[#244836] transition-colors cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In with Google</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Section Tabs */}
         <div className="px-4 sm:px-6 py-2.5 bg-[#FAF8F5] border-b border-[#E4DFD7] flex items-center gap-1.5 overflow-x-auto">
           {tabs.map((t) => (
@@ -309,6 +353,21 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
 
         {/* Form Body */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+          {/* NEW HOLISTIC PDF TABS */}
+          {(activeTab === 'homeHolistic' ||
+            activeTab === 'aboutHolistic' ||
+            activeTab === 'healthConcerns' ||
+            activeTab === 'ourTherapies' ||
+            activeTab === 'lineOfTreatment') && (
+            <HolisticEditorTabs
+              tab={activeTab}
+              draft={draft}
+              setDraft={setDraft}
+              inputCls={inputCls}
+              cardCls={cardCls}
+            />
+          )}
+
           {/* KEEP / HIDE SECTIONS */}
           {activeTab === 'sections' && (
             <div className="space-y-2.5">
@@ -1692,15 +1751,15 @@ export const ContentCustomizerDrawer: React.FC<ContentCustomizerDrawerProps> = (
                   <span>
                     {isSavingGlobal
                       ? 'Publishing...'
-                      : ownerSignedIn
-                      ? 'Publish Globally to All Visitors'
-                      : 'Save Preview'}
+                      : 'Publish Globally to All Visitors'}
                   </span>
                 </button>
               </div>
             </div>
           )}
         </form>
+        </>
+        )}
       </div>
     </div>
   );

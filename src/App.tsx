@@ -31,6 +31,9 @@ import { ContentCustomizerDrawer } from './components/ContentCustomizerDrawer';
 import { ChatConsultationDrawer } from './components/ChatConsultationDrawer';
 import { AdminDashboard } from './components/AdminDashboard';
 import { fetchGlobalSiteContent } from './lib/firebase';
+import { HealthConcernsSection } from './components/HealthConcernsSection';
+import { OurTherapiesSection } from './components/OurTherapiesSection';
+import { LineOfTreatmentSection } from './components/LineOfTreatmentSection';
 
 export default function App() {
   const [viewMode, setViewMode] = useState<'client' | 'admin'>('client');
@@ -145,7 +148,7 @@ export default function App() {
     <div className="min-h-screen bg-[#FAF8F5] text-[#1E2621] flex flex-col">
       {/* 1. Strict 3-Zone Top Bar Contract with Enrich My Health Logo */}
       <header className="sticky top-0 z-40 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E4DFD7]">
-        <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 py-3">
+        <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-3 sm:gap-5 px-4 sm:px-6 py-3">
           {/* Zone 1: Enrich My Health Brand Logo (Full Tree, Title & Tagline Visible) */}
           <a
             href="#top"
@@ -158,49 +161,67 @@ export default function App() {
                 alt={`${content.brandName} — ${content.brandTagline}`}
                 referrerPolicy="no-referrer"
                 onError={() => setImgErrors((prev) => ({ ...prev, logo: true }))}
-                className="h-11 sm:h-14 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
+                className="h-10 sm:h-12 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
               />
             ) : (
-              <span className="text-xl sm:text-2xl font-editorial font-semibold tracking-tight text-[#1E2621] whitespace-nowrap">
+              <span className="text-lg sm:text-xl font-editorial font-semibold tracking-tight text-[#1E2621] whitespace-nowrap">
                 {content.brandName}
               </span>
             )}
           </a>
 
-          {/* Zone 2: 5 single-line text navigation links */}
+          {/* Zone 2: 8 single-line text navigation links */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#526056]"
+            className="hidden xl:flex items-center gap-4 text-[13px] font-medium text-[#526056]"
           >
+            <a
+              href="#top"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              Home
+            </a>
             <a
               href="#about"
               className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
             >
-              About Chitra
+              About Us
             </a>
             <a
-              href="#specializations"
+              href="#health-concerns"
               className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
             >
-              Specializations
+              Health Concerns
             </a>
             <a
-              href="#wellness-check"
+              href="#our-therapies"
               className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
             >
-              Wellness Check
+              Our Therapies
             </a>
             <a
-              href="#packages"
+              href="#line-of-treatment"
               className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
             >
-              Session Plans
+              Line of Treatment
             </a>
             <a
               href="#stories"
               className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
             >
-              Client Stories
+              Testimonials
+            </a>
+            <a
+              href="#faq"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              FAQ
+            </a>
+            <a
+              href="#contact"
+              className="hover:text-[#2F5D46] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0"
+            >
+              Contact Us
             </a>
           </nav>
 
@@ -218,7 +239,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openBookingWith('individual-session', undefined, heroMedium)}
-              className="px-4 sm:px-5 py-2.5 text-xs font-medium text-white bg-[#2F5D46] rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 shadow-xs transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 sm:px-4 py-2.5 text-xs font-medium text-white bg-[#2F5D46] rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 active:translate-y-0 shadow-xs transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
             >
               Book Consultation
             </button>
@@ -226,7 +247,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden p-2 text-[#1E2621] hover:bg-[#F3EFEA] rounded-lg border border-[#E4DFD7] transition-colors cursor-pointer"
+              className="xl:hidden p-2 text-[#1E2621] hover:bg-[#F3EFEA] rounded-lg border border-[#E4DFD7] transition-colors cursor-pointer"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -236,45 +257,29 @@ export default function App() {
 
         {/* Responsive Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-[#FAF8F5] border-t border-[#E4DFD7] px-6 py-4 space-y-3">
-            <div className="flex flex-col space-y-2.5 text-sm font-medium text-[#1E2621]">
-              <a
-                href="#about"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 hover:text-[#2F5D46]"
-              >
-                About Ms. Chitra Kadu
-              </a>
-              <a
-                href="#specializations"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 hover:text-[#2F5D46]"
-              >
-                Counselling Specializations
-              </a>
-              <a
-                href="#wellness-check"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 hover:text-[#2F5D46]"
-              >
-                Interactive Wellness Check
-              </a>
-              <a
-                href="#packages"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 hover:text-[#2F5D46]"
-              >
-                Session Plans & Fees
-              </a>
-              <a
-                href="#stories"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 hover:text-[#2F5D46]"
-              >
-                Client Stories
-              </a>
+          <div className="xl:hidden bg-[#FAF8F5] border-t border-[#E4DFD7] px-6 py-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm font-medium text-[#1E2621]">
+              {[
+                { href: '#top', label: 'Home' },
+                { href: '#about', label: 'About Us' },
+                { href: '#health-concerns', label: 'Health Concerns We Support' },
+                { href: '#our-therapies', label: 'Our Therapies' },
+                { href: '#line-of-treatment', label: 'Line of Treatment' },
+                { href: '#stories', label: 'Testimonials' },
+                { href: '#faq', label: 'FAQ' },
+                { href: '#contact', label: 'Contact Us' },
+              ].map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-2 border-b border-[#E4DFD7]/50 hover:text-[#2F5D46] transition-colors"
+                >
+                  {link.label}
+                </a>
+              ))}
             </div>
-            <div className="pt-2 border-t border-[#E4DFD7] flex flex-wrap gap-2">
+            <div className="pt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -513,143 +518,81 @@ export default function App() {
               </div>
             </div>
             )}
-          </div>
-        </section>
-
-        {/* 3. Interactive Self-Reflection & Therapy Matcher Section */}
-        {vis.wellnessMatcher && (
-        <section
-          id="wellness-check"
-          className="py-16 md:py-24 bg-[#F3EFEA]/60 border-b border-[#E4DFD7]"
-        >
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl">
-              <p className="text-xs text-[#526056]">
-                Interactive Self-Reflection · Personalized Therapy Guidance
-              </p>
-              <h2
-                className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
-                style={{ textWrap: 'balance' }}
-              >
-                How are you feeling right now? Select what resonates most with your current state.
-              </h2>
-              <p className="text-sm md:text-base text-[#526056] mt-3 leading-relaxed">
-                Every person’s inner journey is distinct. Click any state below to explore how{' '}
-                {content.counselorName} adapts her clinical and holistic methods to your specific emotional needs.
-              </p>
-            </div>
-
-            {/* Interactive Segmented Filter Tabs */}
-            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {content.wellnessMatcher.map((item) => {
-                const isActive = item.id === activeMatcher.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveMatcherId(item.id)}
-                    className={`p-4 rounded-xl border text-left transition-all duration-200 cursor-pointer ${
-                      isActive
-                        ? 'bg-[#2F5D46] text-white border-[#2F5D46] shadow-sm -translate-y-0.5'
-                        : 'bg-[#FAF8F5] text-[#1E2621] border-[#E4DFD7] hover:border-[#2F5D46]/60 hover:-translate-y-0.5 hover:bg-white'
-                    }`}
-                  >
-                    <p
-                      className={`text-[11px] ${
-                        isActive ? 'text-white/80' : 'text-[#526056]'
-                      }`}
-                    >
-                      Current Experience
+            {/* Home Holistic Introduction Band (Editable globally by Admin) */}
+            {vis.homeHolistic && (
+            <div className="mt-12 pt-10 border-t border-[#E4DFD7] space-y-10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium text-[#2F5D46]">
+                      {content.homeHolistic.taglines[0]}
                     </p>
-                    <p className="text-sm sm:text-base font-semibold mt-0.5">{item.label}</p>
-                  </button>
-                );
-              })}
-            </div>
+                    <h2 className="text-2xl sm:text-3xl font-semibold text-[#1E2621] leading-tight">
+                      {content.homeHolistic.taglines[1]}
+                    </h2>
+                    <p className="text-sm text-[#526056]">
+                      {content.homeHolistic.taglines[2]}
+                    </p>
+                  </div>
 
-            {/* Active Matcher Output Panel */}
-            <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 p-5 sm:p-8 md:p-10 rounded-2xl bg-[#FAF8F5] border border-[#E4DFD7] shadow-xs">
-              <div className="lg:col-span-5 flex flex-col justify-between space-y-6 border-b lg:border-b-0 lg:border-r border-[#E4DFD7] pb-6 lg:pb-0 lg:pr-8">
-                <div className="space-y-4">
-                  <p className="text-xs text-[#526056]">What You Might Be Experiencing</p>
-                  <p className="text-xl md:text-2xl font-editorial italic text-[#1E2621] leading-relaxed">
-                    {activeMatcher.feelingStatement}
-                  </p>
-                  <div className="pt-2">
-                    <p className="text-xs font-semibold text-[#1E2621]">
-                      Psychological Perspective
+                  <div className="p-5 sm:p-6 rounded-2xl bg-[#F3EFEA]/80 border border-[#E4DFD7] space-y-2.5">
+                    <p className="text-xl sm:text-2xl font-tabular font-semibold text-[#2F5D46]">
+                      {content.homeHolistic.impactStat}
                     </p>
-                    <p className="text-sm text-[#526056] mt-1 leading-relaxed">
-                      {activeMatcher.clinicalInsight}
+                    <p className="text-xs sm:text-sm text-[#526056] leading-relaxed">
+                      {content.homeHolistic.impactDescription}
                     </p>
+                    <div className="pt-2 border-t border-[#E4DFD7] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-[#1E2621]">
+                        {content.homeHolistic.closingMotto}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openBookingWith('individual-session', undefined, heroMedium)}
+                        className="text-[#2F5D46] font-medium hover:underline underline-offset-4 cursor-pointer"
+                      >
+                        Book Appointment →
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-[#E4DFD7]/80">
-                  <p className="text-xs text-[#526056]">Recommended Therapeutic Modalities</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#2F5D46]">
-                    {activeMatcher.recommendedModalities.map((mod, idx) => (
-                      <React.Fragment key={mod}>
-                        {idx > 0 && <span className="text-[#526056]">·</span>}
-                        <span>{mod}</span>
-                      </React.Fragment>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
-                    <span>How {content.counselorName} Helps You Heal</span>
-                    <span>1-on-1 Online Video · Audio · Chat</span>
-                  </div>
-                  <h3 className="text-2xl font-editorial font-semibold text-[#1E2621]">
-                    Tailored Integrative Roadmap for {activeMatcher.label}
-                  </h3>
-                  <p className="text-sm md:text-base text-[#526056] leading-relaxed">
-                    {activeMatcher.chitraApproach}
-                  </p>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-xl bg-[#F3EFEA] border border-[#E4DFD7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="lg:col-span-7 space-y-4">
                   <div>
-                    <p className="text-xs text-[#526056]">
-                      Begin with a safe, unhurried conversation
-                    </p>
-                    <p className="text-sm font-semibold text-[#1E2621] mt-0.5">
-                      {activeMatcher.suggestedAction}
+                    <h3 className="text-lg sm:text-xl font-semibold text-[#1E2621]">
+                      {content.homeHolistic.questionsHeading}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#526056] mt-0.5">
+                      {content.homeHolistic.questionsSubheading}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setIsChatOpen(true)}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white text-[#1E2621] border border-[#E4DFD7] hover:border-[#2F5D46] text-xs font-medium rounded-lg transition-all cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 text-[#2F5D46]" />
-                      <span>Chat First</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openBookingWith(
-                          activeMatcher.recommendedPackageId,
-                          `Seeking support for: ${activeMatcher.label} — ${activeMatcher.feelingStatement}`
-                        )
-                      }
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 cursor-pointer"
-                    >
-                      <span>Book This Focus Area</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                    {content.homeHolistic.reflectiveQuestions.map((item) => (
+                      <li
+                        key={item.index}
+                        className="flex items-start gap-2.5 py-2 border-b border-[#E4DFD7]/60 text-xs sm:text-sm text-[#1E2621]/90"
+                      >
+                        <span className="font-tabular text-[#2F5D46] font-medium text-xs shrink-0 mt-0.5">
+                          {item.index}
+                        </span>
+                        <span className="leading-snug">{item.question}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="pt-2 space-y-2">
+                    <p className="text-sm font-semibold text-[#1E2621]">
+                      {content.homeHolistic.journeyHeading}
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#526056] leading-relaxed">
+                      {content.homeHolistic.journeyParagraph1} {content.homeHolistic.journeyParagraph2}
+                    </p>
                   </div>
                 </div>
               </div>
             </div>
+            )}
           </div>
         </section>
-        )}
 
         {/* 4. About Ms. Chitra Kadu & Integrative Philosophy Section (Using Real Profile Photo) */}
         {vis.about && (
@@ -811,6 +754,333 @@ export default function App() {
                   </div>
                 </div>
                 )}
+              </div>
+            </div>
+
+            {/* About Enrich My Health: WHO Philosophy, Dimensions, Vision, Mission & Team */}
+            {vis.aboutHolistic && (
+            <div className="mt-16 pt-14 border-t border-[#E4DFD7] space-y-14">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <div className="lg:col-span-7 space-y-4">
+                  <p className="text-xs font-medium text-[#2F5D46]">
+                    About Us · {content.aboutHolistic.tagline}
+                  </p>
+                  <h3 className="text-2xl sm:text-3xl font-semibold text-[#1E2621] leading-tight">
+                    {content.aboutHolistic.heading}
+                  </h3>
+                  <div className="space-y-3">
+                    {content.aboutHolistic.introParagraphs.map((para, idx) => (
+                      <p key={idx} className="text-sm text-[#526056] leading-relaxed">
+                        {para}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 p-6 sm:p-7 rounded-2xl bg-[#F3EFEA]/80 border border-[#E4DFD7] space-y-3">
+                  <p className="text-xs font-medium text-[#2F5D46]">
+                    Our Philosophy — Health Is Holistic
+                  </p>
+                  <p className="text-base sm:text-lg italic text-[#1E2621] leading-relaxed">
+                    {content.aboutHolistic.whoQuote}
+                  </p>
+                  <p className="text-xs font-medium text-[#1E2621]">
+                    — {content.aboutHolistic.whoSource}
+                  </p>
+                  <p className="text-xs text-[#526056] leading-relaxed pt-2 border-t border-[#E4DFD7]">
+                    {content.aboutHolistic.whoNote}
+                  </p>
+                </div>
+              </div>
+
+              {/* 6 Dimensions of True Wellness */}
+              <div className="space-y-6">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-medium text-[#2F5D46]">
+                    Six Interconnected Dimensions of Wellness
+                  </p>
+                  <h3 className="text-xl sm:text-2xl font-semibold text-[#1E2621] mt-1">
+                    True wellness encompasses every aspect of your life.
+                  </h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {content.aboutHolistic.dimensions.map((dim) => (
+                    <div
+                      key={dim.index}
+                      className="p-5 rounded-xl bg-white border border-[#E4DFD7] space-y-1.5"
+                    >
+                      <span className="text-xs font-tabular font-semibold text-[#2F5D46]">
+                        {dim.index}
+                      </span>
+                      <h4 className="text-base font-semibold text-[#1E2621]">
+                        {dim.title}
+                      </h4>
+                      <p className="text-xs sm:text-sm text-[#526056] leading-relaxed">
+                        {dim.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Vision, Mission Objectives & Why Choose Us */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <div className="lg:col-span-7 p-6 sm:p-8 rounded-2xl bg-[#F3EFEA]/65 border border-[#E4DFD7] space-y-6">
+                  <div className="space-y-2 pb-5 border-b border-[#E4DFD7]">
+                    <p className="text-xs font-medium text-[#2F5D46]">Our Vision</p>
+                    <h3 className="text-xl font-semibold text-[#1E2621]">
+                      {content.aboutHolistic.visionTitle}
+                    </h3>
+                    <p className="text-sm text-[#526056] leading-relaxed">
+                      {content.aboutHolistic.visionText}
+                    </p>
+                  </div>
+                  <div className="space-y-3">
+                    <p className="text-xs font-semibold text-[#1E2621]">
+                      Our Mission & Objectives
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {content.aboutHolistic.missionObjectives.map((obj, idx) => (
+                        <div key={obj.title} className="space-y-1">
+                          <p className="text-xs font-semibold text-[#1E2621]">
+                            <span className="font-tabular text-[#2F5D46] mr-1.5">
+                              0{idx + 1}.
+                            </span>
+                            {obj.title}
+                          </p>
+                          <p className="text-xs text-[#526056] leading-relaxed">
+                            {obj.description}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 p-6 sm:p-8 rounded-2xl bg-white border border-[#E4DFD7] flex flex-col justify-between space-y-6">
+                  <div className="space-y-4">
+                    <p className="text-xs font-medium text-[#2F5D46]">
+                      Why Choose {content.brandName}?
+                    </p>
+                    <ul className="space-y-2.5 text-xs sm:text-sm text-[#1E2621]/90">
+                      {content.aboutHolistic.whyChoose.map((point) => (
+                        <li key={point} className="flex items-start gap-2.5">
+                          <Check className="w-4 h-4 text-[#2F5D46] shrink-0 mt-0.5" />
+                          <span>{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <p className="text-xs font-medium italic text-[#1E2621] pt-4 border-t border-[#E4DFD7]">
+                    {content.aboutHolistic.closingLine}
+                  </p>
+                </div>
+              </div>
+
+              {/* Meet Our Team of Experts */}
+              <div className="space-y-6">
+                <div className="max-w-2xl space-y-1.5">
+                  <p className="text-xs font-medium text-[#2F5D46]">
+                    Multidisciplinary Care
+                  </p>
+                  <h3 className="text-xl sm:text-2xl font-semibold text-[#1E2621]">
+                    Meet Our Team of Experts
+                  </h3>
+                  <p className="text-sm text-[#526056] leading-relaxed">
+                    {content.aboutHolistic.teamIntro}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  {content.aboutHolistic.team.map((member) => (
+                    <div
+                      key={member.name}
+                      className="p-5 rounded-2xl bg-white border border-[#E4DFD7] flex flex-col items-start gap-3"
+                    >
+                      {member.isLead && !imgErrors.portrait ? (
+                        <img
+                          src={IMAGES.chitraPortrait}
+                          alt={member.name}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-12 rounded-xl object-cover object-top border border-[#E4DFD7]"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-xl bg-[#F3EFEA] border border-[#E4DFD7] text-[#2F5D46] font-semibold text-sm flex items-center justify-center">
+                          {member.initials}
+                        </div>
+                      )}
+                      <div>
+                        <p className="text-sm font-semibold text-[#1E2621]">
+                          {member.name}
+                        </p>
+                        <p className="text-xs text-[#526056] mt-0.5 leading-snug">
+                          {member.role}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            )}
+          </div>
+        </section>
+        )}
+
+        {/* Health Concerns We Support (5 Tabbed Categories + Medical Disclaimers) */}
+        {vis.healthConcerns && (
+        <HealthConcernsSection
+          categories={content.healthConcernCategories}
+          meta={content.healthConcernsMeta}
+          onBookConsultation={(concern) => openBookingWith('individual-session', concern)}
+        />
+        )}
+
+        {/* Our Therapies (5-Pillar Integrated Showcase) */}
+        {vis.ourTherapies && (
+        <OurTherapiesSection
+          pillars={content.therapyPillars}
+          commitment={content.therapiesCommitment}
+          onBookConsultation={(concern) => openBookingWith('individual-session', concern)}
+        />
+        )}
+
+        {/* Line of Treatment (4 Dimensions + 4-Step Structured Procedure) */}
+        {vis.lineOfTreatment && (
+        <LineOfTreatmentSection
+          data={content.lineOfTreatment}
+          onBookConsultation={(concern) => openBookingWith('individual-session', concern)}
+        />
+        )}
+
+        {/* Interactive Self-Reflection & Therapy Matcher Section */}
+        {vis.wellnessMatcher && (
+        <section
+          id="wellness-check"
+          className="py-16 md:py-24 bg-[#FAF8F5] border-b border-[#E4DFD7]"
+        >
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <p className="text-xs text-[#526056]">
+                Interactive Self-Reflection · Personalized Therapy Guidance
+              </p>
+              <h2
+                className="text-3xl md:text-4xl font-editorial font-semibold text-[#1E2621] mt-2"
+                style={{ textWrap: 'balance' }}
+              >
+                How are you feeling right now? Select what resonates most with your current state.
+              </h2>
+              <p className="text-sm md:text-base text-[#526056] mt-3 leading-relaxed">
+                Every person’s inner journey is distinct. Click any state below to explore how{' '}
+                {content.counselorName} adapts her clinical and holistic methods to your specific emotional needs.
+              </p>
+            </div>
+
+            {/* Interactive Segmented Filter Tabs */}
+            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {content.wellnessMatcher.map((item) => {
+                const isActive = item.id === activeMatcher.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveMatcherId(item.id)}
+                    className={`p-4 rounded-xl border text-left transition-all duration-200 cursor-pointer ${
+                      isActive
+                        ? 'bg-[#2F5D46] text-white border-[#2F5D46] shadow-sm -translate-y-0.5'
+                        : 'bg-[#F3EFEA]/60 text-[#1E2621] border-[#E4DFD7] hover:border-[#2F5D46]/60 hover:-translate-y-0.5 hover:bg-white'
+                    }`}
+                  >
+                    <p
+                      className={`text-[11px] ${
+                        isActive ? 'text-white/80' : 'text-[#526056]'
+                      }`}
+                    >
+                      Current Experience
+                    </p>
+                    <p className="text-sm sm:text-base font-semibold mt-0.5">{item.label}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Matcher Output Panel */}
+            <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 p-5 sm:p-8 md:p-10 rounded-2xl bg-white border border-[#E4DFD7] shadow-xs">
+              <div className="lg:col-span-5 flex flex-col justify-between space-y-6 border-b lg:border-b-0 lg:border-r border-[#E4DFD7] pb-6 lg:pb-0 lg:pr-8">
+                <div className="space-y-4">
+                  <p className="text-xs text-[#526056]">What You Might Be Experiencing</p>
+                  <p className="text-xl md:text-2xl font-editorial italic text-[#1E2621] leading-relaxed">
+                    {activeMatcher.feelingStatement}
+                  </p>
+                  <div className="pt-2">
+                    <p className="text-xs font-semibold text-[#1E2621]">
+                      Psychological Perspective
+                    </p>
+                    <p className="text-sm text-[#526056] mt-1 leading-relaxed">
+                      {activeMatcher.clinicalInsight}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-[#E4DFD7]/80">
+                  <p className="text-xs text-[#526056]">Recommended Therapeutic Modalities</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#2F5D46]">
+                    {activeMatcher.recommendedModalities.map((mod, idx) => (
+                      <React.Fragment key={mod}>
+                        {idx > 0 && <span className="text-[#526056]">·</span>}
+                        <span>{mod}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526056]">
+                    <span>How {content.counselorName} Helps You Heal</span>
+                    <span>1-on-1 Online Video · Audio · Chat</span>
+                  </div>
+                  <h3 className="text-2xl font-editorial font-semibold text-[#1E2621]">
+                    Tailored Integrative Roadmap for {activeMatcher.label}
+                  </h3>
+                  <p className="text-sm md:text-base text-[#526056] leading-relaxed">
+                    {activeMatcher.chitraApproach}
+                  </p>
+                </div>
+
+                <div className="p-4 sm:p-5 rounded-xl bg-[#F3EFEA] border border-[#E4DFD7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs text-[#526056]">
+                      Begin with a safe, unhurried conversation
+                    </p>
+                    <p className="text-sm font-semibold text-[#1E2621] mt-0.5">
+                      {activeMatcher.suggestedAction}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsChatOpen(true)}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white text-[#1E2621] border border-[#E4DFD7] hover:border-[#2F5D46] text-xs font-medium rounded-lg transition-all cursor-pointer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-[#2F5D46]" />
+                      <span>Chat First</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openBookingWith(
+                          activeMatcher.recommendedPackageId,
+                          `Seeking support for: ${activeMatcher.label} — ${activeMatcher.feelingStatement}`
+                        )
+                      }
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#2F5D46] text-white text-xs font-medium rounded-lg hover:bg-[#244836] hover:-translate-y-0.5 transition-all duration-150 cursor-pointer"
+                    >
+                      <span>Book This Focus Area</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1285,8 +1555,8 @@ export default function App() {
         )}
       </main>
 
-      {/* 9. Quiet Sanctuary Footer with Enrich My Health Logo */}
-      <footer className="bg-[#F3EFEA] border-t border-[#E4DFD7] py-12 md:py-16">
+      {/* 9. Contact Us & Quiet Sanctuary Footer with Enrich My Health Logo */}
+      <footer id="contact" className="bg-[#F3EFEA] border-t border-[#E4DFD7] py-12 md:py-16">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#E4DFD7]">
             <div className="md:col-span-5 space-y-3">
@@ -1307,31 +1577,46 @@ export default function App() {
               </p>
               <p className="text-xs text-[#526056]">{content.credentialsSummary}</p>
               <p className="text-xs text-[#526056] max-w-sm leading-relaxed">
-                Dedicated online counselling, psychotherapy, and integrative mental wellness platform offering 1-on-1 Video, Audio, and Live Chat consultations.
+                Dedicated holistic health, counselling, psychotherapy, yoga therapy and naturopathy platform offering 1-on-1 Video, Audio, and Live Chat consultations.
               </p>
             </div>
 
             <div className="md:col-span-3 space-y-2.5">
               <p className="text-xs font-semibold text-[#1E2621]">Quick Links</p>
-              <ul className="space-y-2 text-xs text-[#526056]">
+              <ul className="grid grid-cols-2 md:grid-cols-1 gap-2 text-xs text-[#526056]">
+                <li>
+                  <a href="#top" className="hover:text-[#2F5D46] transition-colors">
+                    Home
+                  </a>
+                </li>
                 <li>
                   <a href="#about" className="hover:text-[#2F5D46] transition-colors">
-                    About Ms. Chitra Kadu
+                    About Us
                   </a>
                 </li>
                 <li>
-                  <a href="#specializations" className="hover:text-[#2F5D46] transition-colors">
-                    Counselling Specializations
+                  <a href="#health-concerns" className="hover:text-[#2F5D46] transition-colors">
+                    Health Concerns We Support
                   </a>
                 </li>
                 <li>
-                  <a href="#wellness-check" className="hover:text-[#2F5D46] transition-colors">
-                    Interactive Wellness Check
+                  <a href="#our-therapies" className="hover:text-[#2F5D46] transition-colors">
+                    Our Therapies
                   </a>
                 </li>
                 <li>
-                  <a href="#packages" className="hover:text-[#2F5D46] transition-colors">
-                    Session Plans (Video / Audio / Chat)
+                  <a href="#line-of-treatment" className="hover:text-[#2F5D46] transition-colors">
+                    Line of Treatment
+                  </a>
+                </li>
+                <li>
+                  <a href="#stories" className="hover:text-[#2F5D46] transition-colors">
+                    Testimonials
+                  </a>
+                </li>
+                <li>
+                  <a href="#faq" className="hover:text-[#2F5D46] transition-colors">
+                    FAQ
                   </a>
                 </li>
                 <li>

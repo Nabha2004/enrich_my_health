@@ -1,5 +1,16 @@
 import mindfulnessBentoImg from '../assets/images/therapy_mindfulness_bento_1794428881582.jpg';
 import onlineSessionImg from '../assets/images/online_session_sanctuary_1794428881461.jpg';
+import {
+  HOME_HOLISTIC,
+  ABOUT_HOLISTIC,
+  HEALTH_CONCERNS_META,
+  HEALTH_CONCERN_CATEGORIES,
+  THERAPY_PILLARS,
+  THERAPIES_COMMITMENT,
+  LINE_OF_TREATMENT,
+  HealthConcernCategory,
+  TherapyPillar,
+} from './holisticContent';
 
 export interface SpecializationItem {
   id: string;
@@ -71,8 +82,13 @@ export interface PaymentSettings {
 export interface SectionVisibility {
   heroPlanner: boolean;
   trustBar: boolean;
+  homeHolistic: boolean;
   about: boolean;
+  aboutHolistic: boolean;
   modalities: boolean;
+  healthConcerns: boolean;
+  ourTherapies: boolean;
+  lineOfTreatment: boolean;
   wellnessMatcher: boolean;
   specializations: boolean;
   consultationModes: boolean;
@@ -125,6 +141,13 @@ export interface PracticeContent {
   consultationHours: string;
   paymentSettings: PaymentSettings;
   sectionVisibility: SectionVisibility;
+  homeHolistic: typeof HOME_HOLISTIC;
+  aboutHolistic: typeof ABOUT_HOLISTIC;
+  healthConcernsMeta: typeof HEALTH_CONCERNS_META;
+  healthConcernCategories: HealthConcernCategory[];
+  therapyPillars: TherapyPillar[];
+  therapiesCommitment: typeof THERAPIES_COMMITMENT;
+  lineOfTreatment: typeof LINE_OF_TREATMENT;
 }
 
 export const IMAGES = {
@@ -487,8 +510,13 @@ export const DEFAULT_PRACTICE_CONTENT: PracticeContent = {
   sectionVisibility: {
     heroPlanner: true,
     trustBar: true,
+    homeHolistic: true,
     about: true,
+    aboutHolistic: true,
     modalities: true,
+    healthConcerns: true,
+    ourTherapies: true,
+    lineOfTreatment: true,
     wellnessMatcher: true,
     specializations: true,
     consultationModes: true,
@@ -499,6 +527,13 @@ export const DEFAULT_PRACTICE_CONTENT: PracticeContent = {
     contactInquiry: true,
     floatingChat: true,
   },
+  homeHolistic: HOME_HOLISTIC,
+  aboutHolistic: ABOUT_HOLISTIC,
+  healthConcernsMeta: HEALTH_CONCERNS_META,
+  healthConcernCategories: HEALTH_CONCERN_CATEGORIES,
+  therapyPillars: THERAPY_PILLARS,
+  therapiesCommitment: THERAPIES_COMMITMENT,
+  lineOfTreatment: LINE_OF_TREATMENT,
 };
 
 const STORAGE_KEY = 'enrich_my_health_content_v5';
@@ -515,6 +550,34 @@ export function mergeWithDefaultContent(parsed: Partial<PracticeContent> | null 
     sectionVisibility: {
       ...DEFAULT_PRACTICE_CONTENT.sectionVisibility,
       ...(parsed.sectionVisibility || {}),
+    },
+    homeHolistic: {
+      ...DEFAULT_PRACTICE_CONTENT.homeHolistic,
+      ...(parsed.homeHolistic || {}),
+    },
+    aboutHolistic: {
+      ...DEFAULT_PRACTICE_CONTENT.aboutHolistic,
+      ...(parsed.aboutHolistic || {}),
+    },
+    healthConcernsMeta: {
+      ...DEFAULT_PRACTICE_CONTENT.healthConcernsMeta,
+      ...(parsed.healthConcernsMeta || {}),
+    },
+    healthConcernCategories:
+      Array.isArray(parsed.healthConcernCategories) && parsed.healthConcernCategories.length > 0
+        ? parsed.healthConcernCategories
+        : DEFAULT_PRACTICE_CONTENT.healthConcernCategories,
+    therapyPillars:
+      Array.isArray(parsed.therapyPillars) && parsed.therapyPillars.length > 0
+        ? parsed.therapyPillars
+        : DEFAULT_PRACTICE_CONTENT.therapyPillars,
+    therapiesCommitment: {
+      ...DEFAULT_PRACTICE_CONTENT.therapiesCommitment,
+      ...(parsed.therapiesCommitment || {}),
+    },
+    lineOfTreatment: {
+      ...DEFAULT_PRACTICE_CONTENT.lineOfTreatment,
+      ...(parsed.lineOfTreatment || {}),
     },
   };
 }
